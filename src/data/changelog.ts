@@ -25,6 +25,16 @@ export function recentProblemIds(now: Date = new Date()): Set<string> {
 // there's no admin UI for this, it's just a static list like trivia.ts.
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-11-30',
+    title: '눈싸움 배틀: 3인칭 3D 배틀로얄',
+    items: [
+      '눈싸움 시작 화면의 「3D 배틀」에서 캐릭터 어깨 뒤 시점으로 넓은 설원을 누비며 싸워요. 오두막·바위·나무·눈 벽 뒤에 숨고, 상자 위로 뛰어오를 수도 있어요.',
+      '마우스로 둘러보고 클릭으로 던져요. 우클릭 조준, Shift 달리기, Space 점프, C 앉기, R 장전. 휴대폰은 왼쪽 엄지로 이동, 오른쪽을 끌어 둘러봐요.',
+      '몸에 맞으면 -25, 머리에 맞으면 -50. 시간이 지나면 파란 눈보라 벽이 좁혀지고 밖에 있으면 체력이 깎여요. 마지막까지 남으면 우승!',
+      '방 하나에 최대 6명까지 함께할 수 있고, 혼자일 때는 AI 1·3·5명과 쉬움·보통·어려움으로 겨뤄요.',
+    ],
+  },
+  {
     date: '2026-11-28',
     title: '눈싸움 대결이 3D로 바뀌고, 컴퓨터(AI)랑도 할 수 있어요',
     items: [

@@ -6,8 +6,8 @@ import { bossHp, bossScore, difficultyAt, gameLockedUntil, hitScore, readBestSco
 import { MUTE_KEY, readMuted, Sfx } from '../utils/snowballSfx';
 import { lazyWithReload } from '../lib/lazyWithReload';
 
-// Its own chunk: three.js only downloads for people who open 대결.
-const SnowballDuel = lazyWithReload(() => import('./SnowballDuel'));
+// Its own chunk: three.js only downloads for people who open 배틀.
+const SnowArena = lazyWithReload(() => import('./SnowArena'));
 import type { SoundName } from '../utils/snowballSfx';
 
 // 눈싸움: snowmen pop up from the snow mounds at the back and throw; the
@@ -887,13 +887,13 @@ interface Result {
   seconds: number;
 }
 
-// Solo against the snowmen, or 친구랑 대결 (SnowballDuel) from the start screen.
+// Solo against the snowmen (2D), or 눈싸움 배틀 (SnowArena, 3D) from the start screen.
 export default function SnowballFight({ onClose }: SnowballFightProps) {
   const [duel, setDuel] = useState(false);
   if (duel) {
     return (
-      <Suspense fallback={<div className="snowball-game"><div className="snowball-game-panel" style={{ textAlign: 'center', padding: '3rem' }}>3D 눈밭을 불러오는 중…</div></div>}>
-        <SnowballDuel onBack={() => setDuel(false)} onClose={onClose} />
+      <Suspense fallback={<div className="snowball-game"><div className="snowball-game-panel" style={{ textAlign: 'center', padding: '3rem' }}>3D 설원을 불러오는 중…</div></div>}>
+        <SnowArena onBack={() => setDuel(false)} onClose={onClose} />
       </Suspense>
     );
   }
@@ -1167,7 +1167,7 @@ function SoloFight({ onClose, onDuel }: SnowballFightProps & { onDuel: () => voi
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
                     <button className="btn-primary" onClick={start}>혼자 하기</button>
-                    <button className="btn-secondary" onClick={onDuel}>👥 친구랑 대결</button>
+                    <button className="btn-secondary" onClick={onDuel}>❄️ 3D 배틀 (친구·AI)</button>
                   </div>
                 </>
               )}
