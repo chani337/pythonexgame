@@ -46,6 +46,7 @@ const DOC_CATEGORIES: {
 }[] = [
   { key: 'python', label: '파이썬 (Python)', shortLabel: '파이썬', accent: '#1a1a1a', border: '#1a1a1a', activeText: '#ffffff', shadow: 'rgba(0,0,0,0.15)' },
   { key: 'sql', label: 'SQL 데이터베이스 (Database)', shortLabel: 'SQL', accent: '#0969da', border: '#0969da', activeText: '#ffffff', shadow: 'rgba(9,105,218,0.2)' },
+  { key: 'algorithm', label: '알고리즘 (코딩테스트)', shortLabel: '알고리즘', accent: '#1a7f37', border: '#1a7f37', activeText: '#ffffff', shadow: 'rgba(26,127,55,0.2)' },
   { key: 'java', label: '자바 (Java)', shortLabel: 'Java', accent: '#b07219', border: '#b07219', activeText: '#ffffff', shadow: 'rgba(176,114,25,0.2)' },
   { key: 'c', label: 'C 언어', shortLabel: 'C', accent: '#5c6bc0', border: '#5c6bc0', activeText: '#ffffff', shadow: 'rgba(92,107,192,0.25)' },
   { key: 'html', label: 'HTML', shortLabel: 'HTML', accent: '#e34f26', border: '#e34f26', activeText: '#ffffff', shadow: 'rgba(227,79,38,0.25)' },
@@ -56,6 +57,7 @@ const DOC_CATEGORIES: {
 const DOC_CATEGORY_TITLES: Record<DocCategory, string> = {
   python: '파이썬 학습 가이드',
   sql: 'SQL 데이터베이스 학습 가이드',
+  algorithm: '알고리즘 학습 가이드',
   java: 'Java 학습 가이드',
   js: '자바스크립트 학습 가이드',
   c: 'C 언어 학습 가이드',
@@ -66,6 +68,7 @@ const DOC_CATEGORY_TITLES: Record<DocCategory, string> = {
 const DOC_CATEGORY_DESCRIPTIONS: Record<DocCategory, string> = {
   python: 'Jupyter Notebook 기반 핵심 파트별 문서를 열람하고 파이썬 & SQL 예제 코드를 즉석에서 실행해 보세요.',
   sql: 'Jupyter Notebook 기반 핵심 파트별 문서를 열람하고 파이썬 & SQL 예제 코드를 즉석에서 실행해 보세요.',
+  algorithm: '시간복잡도부터 정렬, 해시, 스택·큐, 이분탐색, 재귀, 그리디, DP, 그래프까지 코딩테스트에 나오는 순서대로 정리했어요. 예제는 파이썬으로, 바로 실행해 볼 수 있어요.',
   java: '자바 기초 문법부터 객체지향까지 핵심 파트별 문서를 열람해 보세요. (자바는 예제 코드 실행 없이 읽기 전용으로 제공됩니다.)',
   js: '변수부터 비동기까지 핵심 파트별 문서를 열람해 보세요. (자바스크립트도 "문제 학습" 페이지에서 실제로 실행 및 채점할 수 있어요!)',
   c: '변수와 자료형부터 포인터, 구조체, 파일 입출력까지 핵심 파트별 문서를 열람해 보세요. (C는 예제 코드 실행 없이 읽기 전용으로 제공됩니다.)',
@@ -77,6 +80,21 @@ const DOC_CATEGORY_DESCRIPTIONS: Record<DocCategory, string> = {
 // from the chapter title against each problem's category/title, scoped to the
 // same language. Best-effort: chapters with no matching problems (e.g. the
 // NumPy/Pandas/ML chapters) simply show no related-problems section.
+const ALGO_CHAPTER_PROBLEM_CATEGORIES: Record<string, string[]> = {
+  ALGO_1_BASICS: ['실전'],
+  ALGO_2_ARRAY_STRING: ['배열', '문자열', '누적합'],
+  ALGO_3_SORT: ['정렬'],
+  ALGO_4_HASH: ['해시맵'],
+  ALGO_5_STACK_QUEUE: ['스택', '큐'],
+  ALGO_6_TWO_POINTER: ['투포인터', '슬라이딩윈도우'],
+  ALGO_7_BINARY_SEARCH: ['이분탐색'],
+  ALGO_8_RECURSION: ['재귀', '백트래킹'],
+  ALGO_9_GREEDY: ['그리디'],
+  ALGO_10_DP: ['DP'],
+  ALGO_11_GRAPH: ['그래프'],
+  ALGO_12_EXTRA: ['트라이', '비트조작', '실전'],
+};
+
 const SQL_CHAPTER_PROBLEM_CATEGORIES: Record<string, string[]> = {
   SQL_1_SELECT: ['SELECT'],
   SQL_2_WHERE: ['WHERE', 'CASE WHEN'],
@@ -107,6 +125,12 @@ function getRelatedProblems(chapter: DocChapter, allProblems: Problem[]): Proble
   if (chapter.category === 'sql') {
     const cats = SQL_CHAPTER_PROBLEM_CATEGORIES[chapter.id] ?? [];
     return allProblems.filter((p) => p.language === 'sql' && cats.includes(p.category)).slice(0, 4);
+  }
+
+  // Algorithm: explicit, like SQL -- '배열' and '문자열' are also Python's.
+  if (chapter.category === 'algorithm') {
+    const cats = ALGO_CHAPTER_PROBLEM_CATEGORIES[chapter.id] ?? [];
+    return allProblems.filter((p) => p.language === 'algorithm' && cats.includes(p.category)).slice(0, 4);
   }
 
   const lang = chapter.category === 'java' ? 'java' : chapter.category === 'js' ? 'js' : chapter.category === 'c' ? 'c' : 'python';
@@ -822,7 +846,8 @@ export default function DocsViewer({
       if (line.trim().startsWith('|')) {
         flushList(i);
         inTable = true;
-        const cells = line.split('|').slice(1, -1);
+        // \| inside a cell is a literal pipe (e.g. the `a \| b` operator).
+        const cells = line.replace(/\\\|/g, '\uE000').split('|').slice(1, -1).map((c) => c.replace(/\uE000/g, '|'));
         tableRows.push(cells);
         continue;
       } else if (inTable) {

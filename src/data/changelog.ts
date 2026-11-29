@@ -25,6 +25,16 @@ export function recentProblemIds(now: Date = new Date()): Set<string> {
 // there's no admin UI for this, it's just a static list like trivia.ts.
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-11-30',
+    title: '학습 가이드에 알고리즘 탭과 새 챕터 30개',
+    items: [
+      '학습 가이드에 알고리즘(코딩테스트) 탭이 생겼어요. 시간복잡도부터 정렬·해시·스택과 큐·투포인터·이분탐색·재귀·그리디·DP·그래프까지 12챕터로, 예제를 바로 실행해 볼 수 있어요.',
+      '파이썬: 문자열 메서드, 집합과 컴프리헨션, 람다·map·filter, 모듈과 import, 에러 메시지 읽는 법과 디버깅, 클로저와 데코레이터, 제너레이터, with문 챕터를 더했어요.',
+      '챌린지 문제 대비: Java(제네릭·스트림·예외 처리 심화·동시성), C(함수포인터·다중포인터·공용체·정의되지 않은 동작), JS(클로저·제너레이터) 챕터를 더했어요.',
+      '새 챕터마다 확인 퀴즈와 이어서 풀 수 있는 관련 문제가 있어요.',
+    ],
+  },
+  {
     date: '2026-11-28',
     title: '로그인하고 푼 문제가 바로 저장되지 않던 문제를 고쳤어요',
     items: [

@@ -1,4 +1,5 @@
 // Chapter comprehension-check quizzes for the 학습 가이드 (DocsViewer)
+import { extraQuizzes } from './docsExtra';
 export interface ChapterQuizQuestion {
   question: string;
   options: string[];
@@ -19,7 +20,7 @@ export interface ChapterQuiz {
 export const quizAnswerId = (quiz: ChapterQuiz) =>
   quiz.revision ? `${quiz.chapterId}@v${quiz.revision}` : quiz.chapterId;
 
-export const chapterQuizzes: ChapterQuiz[] = [
+const baseChapterQuizzes: ChapterQuiz[] = [
   {
     chapterId: '0_________ipynb',
     questions: [
@@ -1349,3 +1350,6 @@ export const chapterQuizzes: ChapterQuiz[] = [
     ],
   },
 ];
+
+// Quizzes of the chapters in guide/*.md (scripts/build-guide.mjs).
+export const chapterQuizzes: ChapterQuiz[] = [...baseChapterQuizzes, ...extraQuizzes];

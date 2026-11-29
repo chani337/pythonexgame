@@ -1,4 +1,6 @@
 // Auto-generated jupyter notebook docs file
+import { extraChapters } from './docsExtra';
+import type { ExtraChapter } from './docsExtra';
 export interface DocCell {
   id: string;
   type: 'markdown' | 'code';
@@ -8,7 +10,7 @@ export interface DocCell {
 // The guide's language tabs. Lives here rather than in DocsViewer because
 // routes.ts needs it too, and a routing module importing a .tsx file drags
 // JSX config into every project that touches it.
-export type DocCategory = 'python' | 'sql' | 'java' | 'js' | 'c' | 'html' | 'css';
+export type DocCategory = 'python' | 'sql' | 'algorithm' | 'java' | 'js' | 'c' | 'html' | 'css';
 
 export interface DocChapter {
   id: string;
@@ -18,7 +20,7 @@ export interface DocChapter {
   cells: DocCell[];
 }
 
-export const docChapters: DocChapter[] = [
+const baseDocChapters: DocChapter[] = [
   {
     "id": "0_________ipynb",
     "filename": "0. 변수_문자열.ipynb",
@@ -1850,3 +1852,25 @@ export const docChapters: DocChapter[] = [
     ]
   }
 ];
+
+// Chapters written since, as Markdown in guide/ (scripts/build-guide.mjs).
+// Each goes right after its `after` chapter, in file order, or at the end of
+// its category.
+function withExtras(base: DocChapter[], extras: ExtraChapter[]): DocChapter[] {
+  const out = [...base];
+  const anchorOf = new Map<string, string>();
+  for (const { after, ...chapter } of extras) {
+    const i = after ? out.findIndex((c) => c.id === after) : -1;
+    if (i < 0) {
+      out.push(chapter);
+      continue;
+    }
+    let j = i + 1;
+    while (j < out.length && anchorOf.get(out[j].id) === after) j++;
+    out.splice(j, 0, chapter);
+    anchorOf.set(chapter.id, after!);
+  }
+  return out;
+}
+
+export const docChapters: DocChapter[] = withExtras(baseDocChapters, extraChapters);
