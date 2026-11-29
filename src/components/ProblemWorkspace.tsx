@@ -15,6 +15,7 @@ import { pyDatasetById } from '../data/pyDatasets';
 import { SQL_DATASETS, DEFAULT_SQL_DATASET } from '../data/sqlSeed';
 import type { RunResponse, TestResult, PerfSpec } from '../hooks/usePyodide';
 import type { SqlResultTable } from '../hooks/useSqlRunner';
+import type { AltSolution } from '../data/altSolutions';
 import { celebrate } from '../utils/celebrate';
 import { problemXp } from '../utils/levels';
 import { useAuth } from '../contexts/AuthContext';
@@ -127,11 +128,18 @@ export default function ProblemWorkspace({
   // (Already solved before means it counted back then, so nothing to warn about.)
   const notCounted = viewedAnswer && !isSolved;
   const { logQuizMiss, logAnswerView } = useAuth();
+  // Passed in this session. workspaceSuccess clears with the toast, this doesn't.
+  const [passedHere, setPassedHere] = useState(false);
+  const solvedNow = isSolved || passedHere;
   // Advanced and challenge problems don't offer the answer code: at that level
-  // it was being read instead of worked out. The explanation stays.
-  const shownAnswer = problem.difficulty === 'advanced' || problem.difficulty === 'expert'
-    ? undefined
-    : solutionCode[problem.id];
+  // it was being read instead of worked out. Once solved it's shown as the
+  // model solution to compare against. The explanation stays either way.
+  const hardProblem = problem.difficulty === 'advanced' || problem.difficulty === 'expert';
+  const shownAnswer = hardProblem && !solvedNow ? undefined : solutionCode[problem.id];
+  // "다른 풀이": other verified approaches, unlocked by solving. Loaded lazily
+  // (the whole set is ~150KB) the first time a solved problem is open.
+  const [alts, setAlts] = useState<AltSolution[] | null>(null);
+  const [showAlts, setShowAlts] = useState(false);
   const [keywordWarning, setKeywordWarning] = useState<string | null>(null);
   // XP this success earned, for the toast. Set at the moment of success,
   // while isSolved still says whether it was solved before.
@@ -235,7 +243,28 @@ export default function ProblemWorkspace({
     setHasTested(false);
     setWorkspaceSuccess(false);
     setShowExplanation(false);
+    setPassedHere(false);
+    setShowAlts(false);
   }, [problem]);
+
+  useEffect(() => {
+    if (workspaceSuccess) setPassedHere(true);
+  }, [workspaceSuccess]);
+
+  useEffect(() => {
+    if (!solvedNow) return;
+    let alive = true;
+    import('../data/altSolutions')
+      .then((m) => {
+        if (alive) setAlts(m.altSolutions[problem.id] ?? []);
+      })
+      .catch(() => {
+        if (alive) setAlts([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [solvedNow, problem.id]);
 
   // Auto-dismiss the success toast after a few seconds so it doesn't sit on
   // top of the "해설 보기" button (and other lower controls) indefinitely --
@@ -1222,7 +1251,7 @@ export default function ProblemWorkspace({
               <OutputComparison results={correctnessResults} />
             )}
 
-            {(solutionExplanations[problem.id] || shownAnswer) && (
+            {(solutionExplanations[problem.id] || shownAnswer || (solvedNow && alts?.length)) && (
               <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   {solutionExplanations[problem.id] && (
@@ -1250,14 +1279,14 @@ export default function ProblemWorkspace({
                         // Ask before the first look at an unsolved problem: seeing the
                         // answer is what stops the pass from counting, and students
                         // kept finding that out only after they'd passed.
-                        if (!showAnswer && !viewedAnswer && !isSolved && !workspaceSuccess) {
+                        if (!showAnswer && !viewedAnswer && !solvedNow && !workspaceSuccess) {
                           const ok = window.confirm(
                             '정답 코드를 보면, 이번에 이 문제를 맞혀도 해결 기록에 반영되지 않아요.\n\n(목록으로 나갔다가 다시 들어와서 정답을 보지 않고 풀면 인정돼요.)\n\n그래도 정답 코드를 볼까요?'
                           );
                           if (!ok) return;
                         }
                         setShowAnswer((prev) => !prev);
-                        if (!viewedAnswer && !isSolved) logAnswerView(problem.id);
+                        if (!viewedAnswer && !solvedNow) logAnswerView(problem.id);
                         setViewedAnswer(true);
                       }}
                       style={{
@@ -1273,7 +1302,26 @@ export default function ProblemWorkspace({
                         gap: '0.35rem',
                       }}
                     >
-                      📄 {showAnswer ? '정답 코드 접기' : '정답 코드 보기'}
+                      📄 {showAnswer ? '정답 코드 접기' : hardProblem ? '모범 풀이 보기' : '정답 코드 보기'}
+                    </button>
+                  )}
+                  {solvedNow && alts && alts.length > 0 && (
+                    <button
+                      onClick={() => setShowAlts((prev) => !prev)}
+                      style={{
+                        background: 'transparent',
+                        border: '1px solid #0969da',
+                        color: '#0969da',
+                        padding: '0.4rem 0.75rem',
+                        fontSize: '0.75rem',
+                        fontWeight: '700',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                      }}
+                    >
+                      🔀 {showAlts ? '다른 풀이 접기' : `다른 풀이 ${alts.length}개`}
                     </button>
                   )}
                 </div>
@@ -1309,6 +1357,34 @@ export default function ProblemWorkspace({
                   >
                     {shownAnswer}
                   </pre>
+                )}
+                {showAlts && alts && alts.length > 0 && (
+                  <div className="alt-solutions">
+                    <p className="alt-solutions-lead">
+                      맞혔으니 열렸어요. 같은 문제를 다르게 푼 방법이에요 — 모두 이 문제의 채점을 통과한 코드예요.
+                    </p>
+                    {alts.map((a, i) => (
+                      <div key={i} className="alt-solution">
+                        <div className="alt-solution-head">
+                          <strong>{a.title}</strong>
+                          <button
+                            type="button"
+                            className="alt-solution-try"
+                            title="에디터에 이 풀이를 넣어 직접 실행해 봐요 (지금 코드는 바뀌어요)"
+                            onClick={() => {
+                              if (code.trim() && code !== problem.initialCode && !window.confirm('에디터의 지금 코드를 이 풀이로 바꿀까요?')) return;
+                              setCode(a.code);
+                              setMobileTab('editor');
+                            }}
+                          >
+                            에디터로 가져오기
+                          </button>
+                        </div>
+                        <p className="alt-solution-note">{a.note}</p>
+                        <pre className="alt-solution-code">{a.code}</pre>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
