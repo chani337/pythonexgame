@@ -13,6 +13,7 @@ import type { User, Session } from '@supabase/supabase-js';
 import { isProfaneOrForbidden } from '../utils/profanityFilter';
 import { problems } from '../data/problems';
 import { totalXp } from '../utils/levels';
+import { addPending, PENDING_SAVES_EVENT, readPending, removePending } from '../utils/pendingSaves';
 
 export interface UserProfile {
   id: string;
@@ -234,6 +235,9 @@ interface AuthContextType {
   logQuizMiss: (problemId: string) => void;
   // First look at a problem's answer code, for the teacher's roster.
   logAnswerView: (problemId: string) => void;
+  /** Solves this browser couldn't save yet; retried every 30 s and when back online. */
+  pendingSaveCount: number;
+  retryPendingSaves: () => Promise<void>;
 }
 
 // Fired after a solve is saved, so anything showing server totals (the
@@ -985,22 +989,76 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Failures the browser sees are also reported to public.client_errors
+  // (migration 006) so the admin dashboard shows them -- once a minute per
+  // kind at most.
+  const reportedAtRef = useRef<Record<string, number>>({});
+  const reportClientError = (kind: string, detail: string) => {
+    if (!isSupabaseConfigured || !user) return;
+    const now = Date.now();
+    if (now - (reportedAtRef.current[kind] ?? 0) < 60_000) return;
+    reportedAtRef.current[kind] = now;
+    supabase.rpc('log_client_error', { p_kind: kind, p_detail: detail.slice(0, 500) }).then(() => undefined, () => undefined);
+  };
+
+  // ignoreDuplicates = INSERT … ON CONFLICT DO NOTHING. The plain upsert is
+  // ON CONFLICT DO UPDATE, which needs UPDATE on the table -- and
+  // authenticated has only SELECT and INSERT here (migration 001), so every
+  // live save was refused and a solve only reached the server if the next
+  // page load's guest merge happened to push it.
+  const insertSolve = async (userId: string, problemId: string): Promise<string | null> => {
+    try {
+      const { error } = await supabase.from('user_solved_problems').upsert(
+        { user_id: userId, problem_id: problemId },
+        { onConflict: 'user_id,problem_id', ignoreDuplicates: true }
+      );
+      return error ? `${error.code ?? ''} ${error.message}`.trim() : null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  };
+
+  const [pendingSaveCount, setPendingSaveCount] = useState(0);
+  const retryingRef = useRef(false);
+
+  const retryPendingSaves = async () => {
+    if (!isSupabaseConfigured || !user || retryingRef.current) return;
+    const ids = readPending(user.id);
+    if (!ids.length) return;
+    retryingRef.current = true;
+    try {
+      const saved: string[] = [];
+      for (const id of ids) {
+        const failure = await insertSolve(user.id, id);
+        if (failure) {
+          reportClientError('solve_save_retry', failure);
+          break; // still failing; the next retry tries the rest
+        }
+        saved.push(id);
+      }
+      if (saved.length) {
+        removePending(user.id, saved);
+        window.dispatchEvent(new Event(SOLVED_SAVED_EVENT));
+        await refreshProfileStats();
+        refreshLeaderboard();
+      }
+    } finally {
+      retryingRef.current = false;
+    }
+  };
+
   const syncSolvedToSupabase = async (problemId: string) => {
     if (!isSupabaseConfigured || !user) return;
     try {
       await ensureProfileExists(user.id, user.email || '');
-      // ignoreDuplicates = INSERT … ON CONFLICT DO NOTHING. The plain upsert
-      // is ON CONFLICT DO UPDATE, which needs UPDATE on the table -- and
-      // authenticated has only SELECT and INSERT here (migration 001), so
-      // every live save was refused and a solve only reached the server if
-      // the next page load's guest merge happened to push it.
-      const { error: upsertError } = await supabase.from('user_solved_problems').upsert(
-        { user_id: user.id, problem_id: problemId },
-        { onConflict: 'user_id,problem_id', ignoreDuplicates: true }
-      );
-      if (upsertError) {
-        console.error('user_solved_problems upsert failed:', upsertError);
+      const failure = await insertSolve(user.id, problemId);
+      if (failure) {
+        console.error('user_solved_problems insert failed:', failure);
+        addPending(user.id, problemId);
+        reportClientError('solve_save', failure);
+        return;
       }
+      removePending(user.id, [problemId]);
       window.dispatchEvent(new Event(SOLVED_SAVED_EVENT));
 
       const { error: updateError } = await supabase.from('profiles').update({
@@ -1018,8 +1076,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshLeaderboard();
     } catch (err) {
       console.error('Sync solved error:', err);
+      addPending(user.id, problemId);
+      reportClientError('solve_save', err instanceof Error ? err.message : String(err));
     }
   };
+
+  // Keep the count in step with storage, and retry: right after login, every
+  // 30 s while something is waiting, and when the connection comes back.
+  const userIdForPending = user?.id;
+  useEffect(() => {
+    if (!userIdForPending) {
+      setPendingSaveCount(0);
+      return;
+    }
+    const sync = () => setPendingSaveCount(readPending(userIdForPending).length);
+    sync();
+    window.addEventListener(PENDING_SAVES_EVENT, sync);
+    return () => window.removeEventListener(PENDING_SAVES_EVENT, sync);
+  }, [userIdForPending]);
+
+  const retryRef = useRef(retryPendingSaves);
+  retryRef.current = retryPendingSaves;
+  useEffect(() => {
+    if (!userIdForPending || pendingSaveCount === 0) return;
+    void retryRef.current();
+    const id = window.setInterval(() => void retryRef.current(), 30_000);
+    const online = () => void retryRef.current();
+    window.addEventListener('online', online);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('online', online);
+    };
+  }, [userIdForPending, pendingSaveCount]);
 
   // Insert-or-ignore: only the first miss / view per problem is kept, and the
   // tables refuse UPDATE, so the time can't be moved after the fact.
@@ -1029,7 +1117,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .from(table)
       .upsert({ user_id: user.id, problem_id: problemId }, { onConflict: 'user_id,problem_id', ignoreDuplicates: true })
       .then(({ error }) => {
-        if (error) console.error(`${table} insert failed:`, error);
+        if (error) {
+          console.error(`${table} insert failed:`, error);
+          reportClientError(`${table}_save`, `${error.code ?? ''} ${error.message}`);
+        }
       });
   };
   const logQuizMiss = (problemId: string) => logFirstEvent('user_quiz_misses', problemId);
@@ -1040,15 +1131,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       if (isRead) {
         await ensureProfileExists(user.id, user.email || '');
-        await supabase.from('user_read_chapters').upsert(
+        const { error } = await supabase.from('user_read_chapters').upsert(
           { user_id: user.id, chapter_id: chapterId },
           { onConflict: 'user_id,chapter_id', ignoreDuplicates: true }
         );
+        if (error) reportClientError('chapter_save', `${error.code ?? ''} ${error.message}`);
       } else {
-        await supabase.from('user_read_chapters')
+        const { error } = await supabase.from('user_read_chapters')
           .delete()
           .eq('user_id', user.id)
           .eq('chapter_id', chapterId);
+        if (error) reportClientError('chapter_save', `${error.code ?? ''} ${error.message}`);
       }
     } catch (err) {
       console.error('Sync read chapter error:', err);
@@ -1060,15 +1153,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       if (isInReview) {
         await ensureProfileExists(user.id, user.email || '');
-        await supabase.from('user_review_problems').upsert(
+        const { error } = await supabase.from('user_review_problems').upsert(
           { user_id: user.id, problem_id: problemId },
           { onConflict: 'user_id,problem_id', ignoreDuplicates: true }
         );
+        if (error) reportClientError('review_save', `${error.code ?? ''} ${error.message}`);
       } else {
-        await supabase.from('user_review_problems')
+        const { error } = await supabase.from('user_review_problems')
           .delete()
           .eq('user_id', user.id)
           .eq('problem_id', problemId);
+        if (error) reportClientError('review_save', `${error.code ?? ''} ${error.message}`);
       }
     } catch (err) {
       console.error('Sync review problem error:', err);
@@ -1079,10 +1174,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured || !user) return;
     try {
       await ensureProfileExists(user.id, user.email || '');
-      await supabase.from('user_quiz_answers').upsert(
+      const { error } = await supabase.from('user_quiz_answers').upsert(
         { user_id: user.id, chapter_id: chapterId, question_index: questionIndex, answer_index: answerIndex },
         { onConflict: 'user_id,chapter_id,question_index' }
       );
+      if (error) reportClientError('quiz_save', `${error.code ?? ''} ${error.message}`);
     } catch (err) {
       console.error('Sync quiz answer error:', err);
     }
@@ -1282,6 +1378,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updateCosmetics,
         logQuizMiss,
         logAnswerView,
+        pendingSaveCount,
+        retryPendingSaves,
       }}
     >
       {children}

@@ -272,6 +272,7 @@ const INTENTIONAL_KEEPS = {
   pyquests_install_banner_closed: '앱 설치 안내를 닫았는지, 기기 설정, 개인정보 아님',
   // Not a storage key: the prefix of the error the cosmetics trigger raises.
   pyquests_locked_cosmetic: '저장 키가 아님 — 칭호 잠금 오류 메시지 접두사',
+  pyquests_pending_solves_: '아직 저장 못 한 풀이 (계정별). 지우면 그 풀이를 잃는다 — 같은 계정으로 다시 로그인하면 재시도',
   pyquests_join_code: '대항전 /join 코드 (sessionStorage, 탭이 닫히면 사라짐), 참가하면 지움',
 };
 

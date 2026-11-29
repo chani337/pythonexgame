@@ -113,6 +113,28 @@ async function fetchAdminStats(): Promise<AdminStats | null> {
   return { total, active, avgSolved, buckets };
 }
 
+// Saves the browsers reported as failed (migration 006), last 7 days.
+interface ClientErrorRow {
+  kind: string;
+  count: number;
+  users: number;
+  last_at: string;
+  detail: string | null;
+}
+
+const ERROR_KIND_LABELS: Record<string, string> = {
+  solve_save: '풀이 저장',
+  solve_save_retry: '풀이 재시도',
+  chapter_save: '가이드 읽음 저장',
+  review_save: '오답노트 저장',
+  quiz_save: '가이드 퀴즈 저장',
+};
+
+async function fetchClientErrors(): Promise<ClientErrorRow[] | null> {
+  const { data, error } = await supabase.rpc('admin_client_error_summary', { p_days: 7 });
+  return error ? null : ((data as ClientErrorRow[]) ?? []);
+}
+
 interface DashboardProps {
   problems: Problem[];
   solvedIds: string[];
@@ -479,6 +501,18 @@ export default function Dashboard({
     let cancelled = false;
     fetchAdminStats().then((stats) => {
       if (!cancelled) setAdminStats(stats);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMasterAdmin]);
+
+  const [clientErrors, setClientErrors] = useState<ClientErrorRow[] | null | undefined>(undefined);
+  useEffect(() => {
+    if (!isMasterAdmin) return;
+    let cancelled = false;
+    fetchClientErrors().then((rows) => {
+      if (!cancelled) setClientErrors(rows);
     });
     return () => {
       cancelled = true;
@@ -888,6 +922,27 @@ export default function Dashboard({
                     </span>
                   </div>
                 </div>
+              </div>
+
+              {/* Browser-reported save failures: the thing that went unnoticed for weeks. */}
+              <div className="glass-card" style={{ padding: '1.25rem 1.5rem', borderRadius: '0px', border: clientErrors && clientErrors.length ? '1px solid #cf222e' : undefined }}>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: '700', color: '#1a1a1a', marginBottom: '0.6rem' }}>저장 실패 (최근 7일)</h4>
+                {clientErrors === undefined ? (
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>불러오는 중…</span>
+                ) : clientErrors === null ? (
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>집계를 불러올 수 없어요 (migration 006 적용 전이면 정상).</span>
+                ) : clientErrors.length === 0 ? (
+                  <span style={{ fontSize: '0.85rem', color: '#1a7f37', fontWeight: 700 }}>✓ 실패한 저장이 없어요</span>
+                ) : (
+                  <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.8rem', lineHeight: 1.7 }}>
+                    {clientErrors.map((e) => (
+                      <li key={e.kind}>
+                        <b style={{ color: '#cf222e' }}>{ERROR_KIND_LABELS[e.kind] ?? e.kind} {e.count}건</b> · {e.users}명 · 마지막 {new Date(e.last_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
+                        {e.detail && <div style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '0.72rem', wordBreak: 'break-all' }}>{e.detail}</div>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               <div className="glass-card" style={{ padding: '1.75rem', borderRadius: '0px' }}>

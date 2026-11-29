@@ -530,6 +530,41 @@ code, pre, .console-container, .glass-input {
 /* ============================================
    MOBILE RESPONSIVE DESIGN (≤ 768px)
    ============================================ */
+/* ---- 저장 대기 안내 (App.tsx PendingSavesNotice) ---- */
+.pending-saves {
+  position: fixed;
+  left: 50%;
+  top: 1rem;
+  transform: translateX(-50%);
+  z-index: 99997;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(640px, calc(100vw - 2rem));
+  padding: 0.65rem 0.75rem 0.65rem 1rem;
+  background: #fff8e6;
+  border: 1px solid #a66908;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 0.82rem;
+  color: #1a1a1a;
+}
+.pending-saves button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  border: 1px solid #a66908;
+  background: #ffffff;
+  color: #7a4d06;
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}
+@media (max-width: 768px) {
+  .pending-saves {
+    flex-wrap: wrap;
+  }
+}
+
 /* ---- 모두의 트리 ---- */
 .xmas-ornament {
   animation: xmas-twinkle 2.4s ease-in-out infinite;

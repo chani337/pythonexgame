@@ -82,7 +82,7 @@ function MainApp() {
   // which is what DocsViewer did on its own before.
   const [docCategory, setDocCategory] = useState<DocCategory | undefined>(INITIAL_ROUTE.docCategory);
 
-  const { user, profile, loading: isAuthLoading, syncSolvedToSupabase, syncSandboxRunsToSupabase, fetchUserSolvedIds, syncReviewProblemToSupabase, fetchUserReviewProblemIds, setAuthModalOpen, guestMergeResult, clearGuestMergeResult, idleLoggedOut, clearIdleLoggedOut, idleLimitMinutes } = useAuth();
+  const { user, profile, loading: isAuthLoading, pendingSaveCount, retryPendingSaves, syncSolvedToSupabase, syncSandboxRunsToSupabase, fetchUserSolvedIds, syncReviewProblemToSupabase, fetchUserReviewProblemIds, setAuthModalOpen, guestMergeResult, clearGuestMergeResult, idleLoggedOut, clearIdleLoggedOut, idleLimitMinutes } = useAuth();
 
   // Filter states lifted up to preserve active view & difficulty
   const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
@@ -627,9 +627,38 @@ print("변환 리스트:", result)
         <IdleLogoutNotice minutes={idleLimitMinutes} onClose={clearIdleLoggedOut} />
       )}
 
+      {/* A solve the server refused: say so, and keep retrying (AuthContext). */}
+      {user && pendingSaveCount > 0 && (
+        <PendingSavesNotice count={pendingSaveCount} onRetry={retryPendingSaves} />
+      )}
+
       {pyodideStatus && <RuntimeStatusPill message={pyodideStatus} />}
 
       <UpdatePrompt />
+    </div>
+  );
+}
+
+// Shown while some solves are waiting to be saved. They stay in this browser
+// and are retried every 30 seconds and when the connection comes back.
+function PendingSavesNotice({ count, onRetry }: { count: number; onRetry: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div role="status" aria-live="polite" className="pending-saves">
+      <CloudUpload size={16} color="#a66908" style={{ flexShrink: 0 }} />
+      <span>
+        <b>푼 문제 {count}개를 아직 저장하지 못했어요.</b>
+        <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}> 이 브라우저에 보관해 두고 자동으로 다시 저장하고 있어요. 창을 닫지 말아 주세요.</span>
+      </span>
+      <button
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          onRetry().finally(() => setBusy(false));
+        }}
+      >
+        {busy ? '저장 중…' : '지금 다시 시도'}
+      </button>
     </div>
   );
 }
