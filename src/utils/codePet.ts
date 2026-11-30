@@ -48,6 +48,7 @@ const ELEMENTS: Record<ProblemTrack, PetElement> = {
   js: { id: 'thunder', name: '번개', icon: '⚡', color: '#f5c518', shade: '#c79a00', belly: '#fff1b3', food: 'JS 문제' },
   algorithm: { id: 'star', name: '별빛', icon: '🔮', color: '#9b6dff', shade: '#6d42d6', belly: '#e6dcff', food: '알고리즘 문제' },
   java: { id: 'earth', name: '대지', icon: '🪨', color: '#b48058', shade: '#87593a', belly: '#f0dcc8', food: 'Java 문제' },
+  rust: { id: 'shell', name: '갑각', icon: '🦀', color: '#e2552d', shade: '#b23a17', belly: '#ffd8c7', food: 'Rust 문제' },
   c: { id: 'steel', name: '강철', icon: '⚙️', color: '#8a9bb0', shade: '#5f6f84', belly: '#e2e8ef', food: 'C 문제' },
   html: { id: 'rainbow', name: '무지개', icon: '🌈', color: '#ff7eb6', shade: '#d6508c', belly: '#ffe0ee', food: '웹 문제' },
   css: { id: 'rainbow', name: '무지개', icon: '🌈', color: '#ff7eb6', shade: '#d6508c', belly: '#ffe0ee', food: '웹 문제' },

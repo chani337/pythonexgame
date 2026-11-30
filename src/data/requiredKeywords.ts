@@ -5,7 +5,10 @@
 // the printed output. Only covers problems whose constraints name an
 // unambiguous code keyword/call -- most problems only constrain variable
 // names or literal values, which this intentionally leaves unchecked.
+import { rustRequiredKeywords } from './rustProblems';
+
 export const requiredKeywords: Record<string, string[]> = {
+  ...rustRequiredKeywords,
   "xmas_2026_gift1": ["for"],
   "xmas_2026_gift2": ["if", "-"],
   "basic_part2_q4": ["len("],

@@ -53,6 +53,7 @@ const LANG_META = [
   { key: 'js',        label: 'JavaScript', runtime: 'Web Worker' },
   { key: 'html',      label: 'HTML',       runtime: 'iframe 미리보기' },
   { key: 'css',       label: 'CSS',        runtime: 'iframe 미리보기' },
+  { key: 'rust',      label: 'Rust',       runtime: 'Rust Playground (원격 실행)' },
   { key: 'java',      label: 'Java',       runtime: null },
   { key: 'c',         label: 'C',          runtime: null },
 ];
@@ -73,7 +74,7 @@ const totalProblems = problems.length;
 const executable = rows.filter((r) => r.runtime).reduce((a, r) => a + r.coding, 0);
 
 const DOC_META = [
-  ['python', 'Python'], ['sql', 'SQL'], ['algorithm', '알고리즘'], ['ml', '머신러닝'], ['llm', 'LLM·RAG'], ['java', 'Java'],
+  ['python', 'Python'], ['sql', 'SQL'], ['algorithm', '알고리즘'], ['rust', 'Rust'], ['ml', '머신러닝'], ['llm', 'LLM·RAG'], ['java', 'Java'],
   ['c', 'C'], ['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript'],
 ];
 const docCounts = DOC_META.map(([key, label]) => ({

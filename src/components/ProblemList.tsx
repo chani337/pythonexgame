@@ -119,6 +119,8 @@ export default function ProblemList({
         return { text: 'CSS', color: '#1d4ed8', bg: '#dbeafe' };
       case 'pylib':
         return { text: 'Python Lib', color: '#0e7490', bg: '#cffafe' };
+      case 'rust':
+        return { text: 'Rust', color: '#b23a17', bg: '#ffe4d9' };
       default:
         return { text: 'Python', color: '#1a7f37', bg: '#dafbe1' };
     }
@@ -132,7 +134,7 @@ export default function ProblemList({
           코딩 문제 학습
         </h2>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-          Python · SQL · Java · C · HTML · CSS · JS, 기초부터 고급까지 다양한 문제를 해결하고 실전 역량을 강화하세요.
+          Python · SQL · Java · C · HTML · CSS · JS · Rust, 기초부터 고급까지 다양한 문제를 해결하고 실전 역량을 강화하세요.
         </p>
       </div>
 
@@ -163,6 +165,7 @@ export default function ProblemList({
               { id: 'html', name: 'HTML' },
               { id: 'css', name: 'CSS' },
               { id: 'js', name: 'JS' },
+              { id: 'rust', name: 'Rust' },
               { id: 'algorithm', name: '알고리즘' },
             ].map((lang: { id: string; name: string; title?: string }) => (
               <button

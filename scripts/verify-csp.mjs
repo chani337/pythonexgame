@@ -98,6 +98,7 @@ for (const [tag, url] of subresources) {
 const RUNTIME = [
   ['connect-src', 'https://cdn.jsdelivr.net', 'Pyodide 가 받는 wasm / 패키지 휠'],
   ['connect-src', process.env.VITE_SUPABASE_URL || '', 'Supabase REST'],
+  ['connect-src', 'https://play.rust-lang.org', 'Rust 문제·가이드 실행 (src/lib/rustPlayground.ts)'],
   ['font-src', 'https://fonts.gstatic.com', 'Google Fonts 폰트 파일'],
   ['font-src', 'https://cdn.jsdelivr.net', 'Pretendard woff2 (한글 본문)'],
   ['style-src', 'https://cdn.jsdelivr.net', 'Pretendard 스타일시트'],

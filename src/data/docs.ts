@@ -10,7 +10,7 @@ export interface DocCell {
 // The guide's language tabs. Lives here rather than in DocsViewer because
 // routes.ts needs it too, and a routing module importing a .tsx file drags
 // JSX config into every project that touches it.
-export type DocCategory = 'python' | 'sql' | 'algorithm' | 'ml' | 'llm' | 'java' | 'js' | 'c' | 'html' | 'css';
+export type DocCategory = 'python' | 'sql' | 'algorithm' | 'rust' | 'ml' | 'llm' | 'java' | 'js' | 'c' | 'html' | 'css';
 
 export interface DocChapter {
   id: string;

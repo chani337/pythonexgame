@@ -7,13 +7,14 @@ import { sql } from '@codemirror/lang-sql';
 import { java } from '@codemirror/lang-java';
 import { javascript } from '@codemirror/lang-javascript';
 import { html } from '@codemirror/lang-html';
+import { rust } from '@codemirror/lang-rust';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
 import { indentUnit } from '@codemirror/language';
 import { keymap } from '@codemirror/view';
 import { Prec } from '@codemirror/state';
 
-export type EditorLanguage = 'python' | 'sql' | 'java' | 'js' | 'html';
+export type EditorLanguage = 'python' | 'sql' | 'java' | 'js' | 'html' | 'rust';
 
 
 interface CodeEditorProps {
@@ -37,6 +38,8 @@ function getLanguageExtension(language: EditorLanguage) {
       return javascript();
     case 'html':
       return html();
+    case 'rust':
+      return rust();
     default:
       return python();
   }

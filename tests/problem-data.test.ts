@@ -16,7 +16,7 @@ import { SQL_DATASETS } from '../src/data/sqlSeed';
 import { changelogEntries, recentProblemIds } from '../src/data/changelog';
 import { sqlOrderMatters } from '../src/utils/grading';
 
-const LANGUAGES: ProblemLanguage[] = ['python', 'sql', 'java', 'js', 'algorithm', 'c', 'html', 'css'];
+const LANGUAGES: ProblemLanguage[] = ['python', 'sql', 'java', 'js', 'algorithm', 'c', 'html', 'css', 'rust'];
 const DIFFICULTIES = ['basic', 'intermediate', 'advanced', 'expert'] as const;
 const TYPES = ['coding', 'quiz', 'fill'] as const;
 
@@ -148,7 +148,10 @@ describe('문제 데이터 — type 별 필수 필드', () => {
     // Pinned dates, not "today": the 10-21 release's 8 problems are new on
     // 10-22 and gone a month later.
     expect(recentProblemIds(new Date('2026-10-22T12:00:00')).has('prac_1')).toBe(true);
-    expect(recentProblemIds(new Date('2026-11-30T12:00:00')).size).toBe(0);
+    expect(recentProblemIds(new Date('2026-11-20T12:00:00')).has('prac_1')).toBe(false);
+    // The 11-30 Rust release: new for two weeks.
+    expect(recentProblemIds(new Date('2026-12-01T12:00:00')).has('rust_var_1')).toBe(true);
+    expect(recentProblemIds(new Date('2026-12-20T12:00:00')).size).toBe(0);
   });
 
   it('SQL: sqlDataset 이 실제 데이터셋이고, sqlCheck 는 SQL 문제에만 있다', () => {

@@ -8,6 +8,8 @@
 // - ```c blocks with int main: compiled with cc -Wall -Wextra -Werror and run,
 //   except blocks fenced as ```c-ub (undefined-behaviour examples, shown, not run).
 // - ```js blocks: run with node.
+// - In Rust chapters (category: rust) the ```run cells are Rust: sent to the
+//   Rust Playground like the app does (needs network). ```rust blocks are shown, not run.
 // Prints each failure with its output; exits 1 if any failed.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,16 +24,35 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-'));
 const run = (cmd, args, cwd, input = '') =>
   spawnSync(cmd, args, { cwd, input, encoding: 'utf8', timeout: 20000 });
 
+// Same request as src/lib/rustPlayground.ts, shaped like a spawnSync result.
+async function playground(code) {
+  await new Promise((res) => setTimeout(res, 500));
+  try {
+    const res = await fetch('https://play.rust-lang.org/execute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: 'stable', mode: 'debug', edition: '2021', crateType: 'bin', tests: false, code, backtrace: false }),
+    });
+    const body = await res.json();
+    return { status: body.success ? 0 : 1, stdout: body.stdout, stderr: body.success ? '' : body.stderr };
+  } catch (err) {
+    return { status: 1, stdout: '', stderr: '', error: err };
+  }
+}
+
 let ok = 0;
 const failures = [];
 for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f.includes(filter)).sort()) {
   const md = fs.readFileSync(path.join(dir, file), 'utf8');
+  const isRust = /^category:\s*rust\s*$/m.test(md.split('\n---\n')[0]);
   const blocks = [...md.matchAll(/```([\w-]+)\n([\s\S]*?)```/g)].map((m) => ({ lang: m[1], code: m[2] }));
-  blocks.forEach(({ lang, code }, i) => {
+  for (const [i, { lang, code }] of blocks.entries()) {
     const label = `${file} #${i} (${lang})`;
     let r = null;
     const work = fs.mkdtempSync(path.join(tmp, 'b-'));
-    if (lang === 'run') {
+    if (lang === 'run' && isRust) {
+      r = await playground(code);
+    } else if (lang === 'run') {
       fs.writeFileSync(path.join(work, 'cell.py'), code);
       r = run('python3', ['-I', 'cell.py'], work);
     } else if (lang === 'java' && /static void main/.test(code)) {
@@ -47,11 +68,11 @@ for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md') && f.incl
       fs.writeFileSync(path.join(work, 'main.mjs'), code);
       r = run('node', ['main.mjs'], work);
     } else {
-      return;
+      continue;
     }
     if (r.status === 0 && !r.error) ok++;
     else failures.push(`✗ ${label}\n${(r.stdout || '').slice(-800)}${(r.stderr || '').slice(-1500)}${r.error ? String(r.error) : ''}`);
-  });
+  }
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

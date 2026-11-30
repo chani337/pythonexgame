@@ -494,6 +494,7 @@ const LANG_OPTIONS: { id: string; label: string }[] = [
   { id: 'c', label: 'C' },
   { id: 'html', label: 'HTML' },
   { id: 'css', label: 'CSS' },
+  { id: 'rust', label: 'Rust' },
 ];
 const DIFF_OPTIONS = [
   { id: 'basic', label: '기초' },

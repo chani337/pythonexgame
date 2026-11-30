@@ -1974,6 +1974,527 @@ export const extraChapters: ExtraChapter[] = [
         "content": "with open(\"a.txt\", \"w\") as a, open(\"b.txt\", \"w\") as b:\n    a.write(\"A\")\n    b.write(\"B\")\nprint(open(\"a.txt\").read(), open(\"b.txt\").read())\n"
       }
     ]
+  },
+  {
+    "id": "RUST_1_START",
+    "filename": "rust-01-start.md",
+    "title": "Rust 1. 시작하기 — cargo와 첫 프로그램",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_1_START_cell_0",
+        "type": "markdown",
+        "content": "# Rust 1. 시작하기 — cargo와 첫 프로그램\n\nRust는 **C처럼 빠르면서 메모리 오류를 컴파일할 때 막아 주는** 언어예요. 가비지 컬렉터 없이 \"소유권\" 규칙으로 메모리를 관리해서, 운영체제·브라우저·게임 엔진·웹 서버처럼 속도와 안전이 모두 중요한 곳에서 쓰여요. 컴파일러가 깐깐한 대신, 컴파일만 되면 많은 버그가 이미 걸러져 있어요.\n\n> 이 탭의 「실행하기」는 Rust 공식 온라인 실행기(Rust Playground)에서 코드를 컴파일해 돌려요. 인터넷이 필요하고, 처음에는 몇 초 걸릴 수 있어요.\n\n---\n\n## 1. 첫 프로그램"
+      },
+      {
+        "id": "RUST_1_START_cell_1",
+        "type": "code",
+        "content": "fn main() {\n    println!(\"안녕, Rust!\");\n    println!(\"{} + {} = {}\", 2, 3, 2 + 3);\n}\n"
+      },
+      {
+        "id": "RUST_1_START_cell_2",
+        "type": "markdown",
+        "content": "- `fn main()`은 프로그램이 시작되는 함수예요.\n- `println!`의 느낌표는 **매크로**라는 뜻이에요. 문자열 안의 `{}` 자리에 뒤의 값이 차례로 들어가요.\n- 문장 끝에는 세미콜론(`;`)을 붙여요.\n\n## 2. 내 컴퓨터에 설치하기\n\n```bash\n# 설치 (macOS · Linux). Windows는 rustup.rs 에서 설치 파일을 받아요.\ncurl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh\n\nrustc --version     # 컴파일러 버전 확인\ncargo new hello     # 새 프로젝트 만들기\ncd hello\ncargo run           # 빌드 + 실행\n```\n\n`cargo`는 Rust의 **빌드 도구이자 패키지 관리자**예요. `cargo new`가 만든 폴더 구조는 이래요.\n\n```txt\nhello/\n├── Cargo.toml     ← 프로젝트 이름, 버전, 의존성(크레이트) 목록\n└── src/\n    └── main.rs    ← 코드\n```\n\n| 명령 | 하는 일 |\n|---|---|\n| `cargo new 이름` | 새 프로젝트 |\n| `cargo run` | 빌드하고 실행 |\n| `cargo build --release` | 최적화해서 빌드 (배포용) |\n| `cargo check` | 실행 파일 없이 컴파일 검사만 (빠름) |\n| `cargo add 크레이트` | 외부 라이브러리 추가 |\n\n## 3. 출력 형식"
+      },
+      {
+        "id": "RUST_1_START_cell_3",
+        "type": "code",
+        "content": "fn main() {\n    let name = \"페리스\";\n    let score = 92.456;\n    println!(\"{name}님, 점수는 {score:.1}점\");   // 변수 이름을 바로, 소수 첫째 자리까지\n    println!(\"{:>6}|{:<6}|{:^6}\", \"오른\", \"왼\", \"가운\");  // 정렬과 폭\n    println!(\"{:?}\", vec![1, 2, 3]);              // {:?} = 디버그 출력\n    eprintln!(\"이건 오류 출력(stderr)으로 가요\");\n}\n"
+      },
+      {
+        "id": "RUST_1_START_cell_4",
+        "type": "markdown",
+        "content": "> `{}`는 사람이 읽는 출력(Display), `{:?}`는 개발자용 디버그 출력(Debug)이에요. 벡터처럼 Display가 없는 타입은 `{:?}`로 출력해요."
+      }
+    ]
+  },
+  {
+    "id": "RUST_2_VARIABLES",
+    "filename": "rust-02-variables.md",
+    "title": "Rust 2. 변수 · 가변성 · 자료형",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_2_VARIABLES_cell_0",
+        "type": "markdown",
+        "content": "# Rust 2. 변수 · 가변성 · 자료형\n\n## 1. 기본은 불변 — let과 let mut\n\nRust의 변수는 **기본적으로 바꿀 수 없어요(불변)**. 바꿀 변수는 `mut`를 붙여요. \"이 값은 바뀐다\"가 코드에 드러나서 실수가 줄어요."
+      },
+      {
+        "id": "RUST_2_VARIABLES_cell_1",
+        "type": "code",
+        "content": "fn main() {\n    let x = 5;\n    // x = 6;          // ← 주석을 풀면 E0384: 불변 변수에 다시 대입\n    let mut count = 0;\n    count += 1;\n    count += 1;\n    println!(\"x = {}, count = {}\", x, count);\n}\n"
+      },
+      {
+        "id": "RUST_2_VARIABLES_cell_2",
+        "type": "markdown",
+        "content": "## 2. 섀도잉 — 같은 이름으로 다시 선언"
+      },
+      {
+        "id": "RUST_2_VARIABLES_cell_3",
+        "type": "code",
+        "content": "fn main() {\n    let spaces = \"   \";          // &str\n    let spaces = spaces.len();   // usize — 같은 이름, 다른 타입\n    println!(\"공백 {}칸\", spaces);\n\n    let n = 5;\n    {\n        let n = n * 2;           // 이 블록 안에서만 10\n        println!(\"안: {}\", n);\n    }\n    println!(\"밖: {}\", n);       // 5\n}\n"
+      },
+      {
+        "id": "RUST_2_VARIABLES_cell_4",
+        "type": "markdown",
+        "content": "> mut는 같은 변수의 값을 바꾸고, 섀도잉은 새 변수를 만들어 이름을 가려요. 섀도잉은 타입도 바꿀 수 있어요.\n\n## 3. 상수\n\n```rust\nconst MAX_POINTS: u32 = 100_000;   // 타입 표기 필수, 대문자, _로 자릿수 구분\n```\n\n## 4. 스칼라 타입\n\n| 분류 | 타입 | 비고 |\n|---|---|---|\n| 부호 있는 정수 | `i8` `i16` `i32` `i64` `i128` `isize` | 기본은 **i32** |\n| 부호 없는 정수 | `u8` `u16` `u32` `u64` `u128` `usize` | 인덱스·길이는 **usize** |\n| 실수 | `f32` `f64` | 기본은 **f64** |\n| 불리언 | `bool` | `true` / `false` |\n| 문자 | `char` | 작은따옴표, 유니코드 한 글자 (`'가'`, `'🦀'`) |"
+      },
+      {
+        "id": "RUST_2_VARIABLES_cell_5",
+        "type": "code",
+        "content": "fn main() {\n    let a: u8 = 255;\n    let b = 7 / 2;          // 정수 나눗셈 → 3\n    let c = 7.0 / 2.0;      // 실수 나눗셈 → 3.5\n    let d = 10 as f64 / 4.0; // as로 타입 변환 → 2.5\n    let heart = '❤';\n    println!(\"{a} {b} {c} {d} {heart}\");\n    println!(\"u8 최댓값 {}, i32 최댓값 {}\", u8::MAX, i32::MAX);\n    println!(\"{:?}\", a.checked_add(1));   // 넘치면 None\n}\n"
+      },
+      {
+        "id": "RUST_2_VARIABLES_cell_6",
+        "type": "markdown",
+        "content": "> Rust는 i32와 f64를 섞어 계산하지 않아요. 필요하면 `as`로 직접 바꿔요. 디버그 빌드에서 정수가 범위를 넘으면 panic이 나서 오버플로를 바로 알 수 있어요.\n\n## 5. 복합 타입 — 튜플과 배열"
+      },
+      {
+        "id": "RUST_2_VARIABLES_cell_7",
+        "type": "code",
+        "content": "fn main() {\n    let person: (&str, i32, f64) = (\"민수\", 17, 172.5);   // 튜플: 타입이 달라도 됨\n    let (name, age, _) = person;                            // 구조 분해\n    println!(\"{} {} {}\", name, age, person.2);\n\n    let scores = [90, 85, 77];          // 배열: 같은 타입, 길이 고정\n    let zeros = [0; 5];                 // [0, 0, 0, 0, 0]\n    println!(\"{} {:?} 길이 {}\", scores[0], zeros, scores.len());\n}\n"
+      }
+    ]
+  },
+  {
+    "id": "RUST_3_FUNCTIONS",
+    "filename": "rust-03-functions.md",
+    "title": "Rust 3. 함수와 제어문 — 식(expression)으로 생각하기",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_3_FUNCTIONS_cell_0",
+        "type": "markdown",
+        "content": "# Rust 3. 함수와 제어문 — 식(expression)으로 생각하기\n\n## 1. 함수\n\n매개변수와 반환 타입은 **반드시** 적어요. 블록의 마지막 줄을 세미콜론 없이 쓰면 그 값이 반환돼요."
+      },
+      {
+        "id": "RUST_3_FUNCTIONS_cell_1",
+        "type": "code",
+        "content": "fn add(a: i32, b: i32) -> i32 {\n    a + b                  // 세미콜론 없음 = 이 값을 반환\n}\n\nfn grade(score: u32) -> char {\n    if score >= 90 {\n        return 'A';        // 중간에 빠져나갈 땐 return\n    }\n    if score >= 80 { 'B' } else { 'C' }\n}\n\nfn main() {\n    println!(\"{} {} {}\", add(2, 3), grade(95), grade(81));\n}\n"
+      },
+      {
+        "id": "RUST_3_FUNCTIONS_cell_2",
+        "type": "markdown",
+        "content": "> **문장(statement)**은 값을 만들지 않고(`let x = 5;`), **식(expression)**은 값을 만들어요(`5`, `a + b`, `{ ... }`, `if ...`). 식 끝에 `;`를 붙이면 문장이 되어 값이 사라져요 — 반환 타입 오류(E0308)의 가장 흔한 원인이에요.\n\n## 2. if는 식이다"
+      },
+      {
+        "id": "RUST_3_FUNCTIONS_cell_3",
+        "type": "code",
+        "content": "fn main() {\n    let temp = 28;\n    let advice = if temp >= 30 {\n        \"에어컨을 켜세요\"\n    } else if temp >= 20 {\n        \"딱 좋아요\"\n    } else {\n        \"겉옷을 챙기세요\"\n    };\n    println!(\"{}\", advice);\n}\n"
+      },
+      {
+        "id": "RUST_3_FUNCTIONS_cell_4",
+        "type": "markdown",
+        "content": "조건에는 반드시 `bool`이 와야 해요. `if 1 { }`처럼 숫자를 쓰면 오류예요.\n\n## 3. 반복문 — loop, while, for"
+      },
+      {
+        "id": "RUST_3_FUNCTIONS_cell_5",
+        "type": "code",
+        "content": "fn main() {\n    // loop: 무한 반복, break 값으로 결과를 돌려줄 수 있음\n    let mut n = 1;\n    let over = loop {\n        n *= 3;\n        if n > 50 { break n; }\n    };\n    println!(\"50을 넘는 첫 3의 거듭제곱: {}\", over);\n\n    // while\n    let mut countdown = 3;\n    while countdown > 0 {\n        print!(\"{}… \", countdown);\n        countdown -= 1;\n    }\n    println!(\"발사!\");\n\n    // for + 범위: 1..5는 1~4, 1..=5는 1~5\n    let mut sum = 0;\n    for i in 1..=10 { sum += i; }\n    println!(\"1~10 합 = {}\", sum);\n\n    // 컬렉션 돌기, 거꾸로, 번호와 함께\n    for (i, fruit) in [\"사과\", \"배\", \"감\"].iter().enumerate().rev() {\n        println!(\"{}: {}\", i, fruit);\n    }\n}\n"
+      },
+      {
+        "id": "RUST_3_FUNCTIONS_cell_6",
+        "type": "markdown",
+        "content": "## 4. match 맛보기"
+      },
+      {
+        "id": "RUST_3_FUNCTIONS_cell_7",
+        "type": "code",
+        "content": "fn main() {\n    for n in [1, 5, 10, 42] {\n        let size = match n {\n            1 => \"하나\",\n            2..=9 => \"한 자리\",\n            10 | 20 | 30 => \"딱 떨어지는 수\",\n            _ => \"그 밖\",\n        };\n        println!(\"{} → {}\", n, size);\n    }\n}\n"
+      },
+      {
+        "id": "RUST_3_FUNCTIONS_cell_8",
+        "type": "markdown",
+        "content": "> match는 위에서부터 처음 맞는 갈래를 실행하고, 모든 경우를 다뤄야 해요. `_`는 \"나머지 전부\"예요. enum과 함께 쓸 때 진가가 나와요(7장)."
+      }
+    ]
+  },
+  {
+    "id": "RUST_4_OWNERSHIP",
+    "filename": "rust-04-ownership.md",
+    "title": "Rust 4. 소유권 — Rust의 핵심",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_4_OWNERSHIP_cell_0",
+        "type": "markdown",
+        "content": "# Rust 4. 소유권 — Rust의 핵심\n\nRust가 가비지 컬렉터 없이 메모리를 안전하게 관리하는 방법이 **소유권(ownership)**이에요. 규칙은 세 가지뿐이에요.\n\n> ① 모든 값에는 주인(owner) 변수가 하나 있다. ② 주인은 한 번에 하나뿐이다. ③ 주인이 스코프를 벗어나면 값은 자동으로 정리(drop)된다.\n\n---\n\n## 1. 스코프와 drop"
+      },
+      {
+        "id": "RUST_4_OWNERSHIP_cell_1",
+        "type": "code",
+        "content": "struct Noisy(&'static str);\n\nimpl Drop for Noisy {\n    fn drop(&mut self) {\n        println!(\"{} 정리됨\", self.0);\n    }\n}\n\nfn main() {\n    let _a = Noisy(\"a\");\n    {\n        let _b = Noisy(\"b\");\n        println!(\"안쪽 블록 끝\");\n    }                         // ← 여기서 b가 정리\n    println!(\"main 끝\");\n}                             // ← 여기서 a가 정리\n"
+      },
+      {
+        "id": "RUST_4_OWNERSHIP_cell_2",
+        "type": "markdown",
+        "content": "## 2. 이동(move)\n\n`String`처럼 힙에 데이터를 가진 값을 다른 변수에 대입하면, 복사가 아니라 **소유권이 이동**해요. 주인이 둘이면 같은 메모리를 두 번 정리하게 되니까요.\n\n```rust\nlet s1 = String::from(\"hello\");\nlet s2 = s1;              // 소유권이 s2로 이동\nprintln!(\"{}\", s1);       // ← E0382: borrow of moved value: `s1`\n```"
+      },
+      {
+        "id": "RUST_4_OWNERSHIP_cell_3",
+        "type": "code",
+        "content": "fn main() {\n    let s1 = String::from(\"hello\");\n    let s2 = s1.clone();      // 힙 데이터까지 깊은 복사\n    println!(\"{} {}\", s1, s2);\n\n    let x = 5;\n    let y = x;                // i32는 Copy 타입이라 그냥 복사\n    println!(\"{} {}\", x, y);\n}\n"
+      },
+      {
+        "id": "RUST_4_OWNERSHIP_cell_4",
+        "type": "markdown",
+        "content": "| 대입하면 | 타입 |\n|---|---|\n| **복사(Copy)** | 정수, 실수, bool, char, 그리고 이것들로만 된 튜플·배열 |\n| **이동(Move)** | String, Vec, HashMap, Box 등 힙 데이터를 가진 타입 |\n\n## 3. 함수와 소유권\n\n함수에 값을 넘기는 것도 대입과 같아요. String을 넘기면 함수로 이동해서, 호출한 쪽에서는 더 못 써요."
+      },
+      {
+        "id": "RUST_4_OWNERSHIP_cell_5",
+        "type": "code",
+        "content": "fn take(s: String) -> usize {\n    s.len()\n}                                  // 여기서 s가 정리\n\nfn give_back(s: String) -> String {\n    s                              // 소유권을 돌려줌\n}\n\nfn main() {\n    let a = String::from(\"러스트\");\n    let n = take(a);\n    // println!(\"{}\", a);          // ← 이동했으니 오류\n    println!(\"바이트 길이 {}\", n);\n\n    let b = String::from(\"페리스\");\n    let b = give_back(b);          // 돌려받으면 다시 쓸 수 있음\n    println!(\"{}\", b);\n}\n"
+      },
+      {
+        "id": "RUST_4_OWNERSHIP_cell_6",
+        "type": "markdown",
+        "content": "> 매번 돌려받는 건 번거로워요. 그래서 \"빌려주기\" — 참조(&)가 있어요(5장)."
+      }
+    ]
+  },
+  {
+    "id": "RUST_5_BORROWING",
+    "filename": "rust-05-borrowing.md",
+    "title": "Rust 5. 빌림과 참조 · 슬라이스",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_5_BORROWING_cell_0",
+        "type": "markdown",
+        "content": "# Rust 5. 빌림과 참조 · 슬라이스\n\n소유권을 넘기지 않고 값을 잠깐 쓰게 해 주는 게 **참조(reference)**, 그걸 쓰는 걸 **빌림(borrowing)**이라고 해요.\n\n## 1. 불변 참조 &"
+      },
+      {
+        "id": "RUST_5_BORROWING_cell_1",
+        "type": "code",
+        "content": "fn length(s: &String) -> usize {   // String을 빌려 옴\n    s.chars().count()\n}                                  // 빌린 것뿐이라 정리하지 않음\n\nfn main() {\n    let word = String::from(\"소유권\");\n    let n = length(&word);         // &로 빌려줌\n    println!(\"{}의 글자 수 {}\", word, n);  // word는 그대로\n}\n"
+      },
+      {
+        "id": "RUST_5_BORROWING_cell_2",
+        "type": "markdown",
+        "content": "## 2. 가변 참조 &mut"
+      },
+      {
+        "id": "RUST_5_BORROWING_cell_3",
+        "type": "code",
+        "content": "fn shout(s: &mut String) {\n    s.push_str(\"!!!\");\n}\n\nfn main() {\n    let mut msg = String::from(\"안녕\");   // 변수도 mut\n    shout(&mut msg);                     // 넘길 때도 &mut\n    println!(\"{}\", msg);\n}\n"
+      },
+      {
+        "id": "RUST_5_BORROWING_cell_4",
+        "type": "markdown",
+        "content": "## 3. 빌림 규칙 — 컴파일러가 지키는 두 가지\n\n> ① 어느 순간이든 **가변 참조 하나** 또는 **불변 참조 여러 개** 중 하나만 있을 수 있다. ② 참조는 원래 값보다 오래 살 수 없다.\n\n```rust\nlet mut s = String::from(\"hi\");\nlet r1 = &s;\nlet r2 = &s;          // 불변 참조 여러 개 OK\nlet r3 = &mut s;      // ← E0502: 불변으로 빌려 둔 동안 가변으로 빌릴 수 없음\nprintln!(\"{} {}\", r1, r2);\n```\n\n빌림은 **마지막으로 쓰인 곳에서 끝나요.** 그래서 순서만 바꾸면 돼요."
+      },
+      {
+        "id": "RUST_5_BORROWING_cell_5",
+        "type": "code",
+        "content": "fn main() {\n    let mut s = String::from(\"hi\");\n    let r1 = &s;\n    let r2 = &s;\n    println!(\"{} {}\", r1, r2);   // r1, r2는 여기서 끝\n    let r3 = &mut s;             // 이제 가변으로 빌려도 OK\n    r3.push_str(\" there\");\n    println!(\"{}\", r3);\n}\n"
+      },
+      {
+        "id": "RUST_5_BORROWING_cell_6",
+        "type": "markdown",
+        "content": "> 이 규칙 덕분에 \"한쪽이 읽는 동안 다른 쪽이 바꾸는\" 데이터 경쟁이 컴파일 단계에서 사라져요. 스레드를 써도 마찬가지예요.\n\n## 4. 슬라이스 — 일부를 빌리기"
+      },
+      {
+        "id": "RUST_5_BORROWING_cell_7",
+        "type": "code",
+        "content": "fn first_word(s: &str) -> &str {\n    match s.find(' ') {\n        Some(i) => &s[..i],\n        None => s,\n    }\n}\n\nfn main() {\n    let sentence = String::from(\"hello rust world\");\n    println!(\"{}\", first_word(&sentence));   // &String은 &str로 자동 변환\n\n    let nums = [10, 20, 30, 40, 50];\n    let middle = &nums[1..4];                // &[i32] 슬라이스\n    println!(\"{:?} 합 {}\", middle, middle.iter().sum::<i32>());\n}\n"
+      },
+      {
+        "id": "RUST_5_BORROWING_cell_8",
+        "type": "markdown",
+        "content": "| 타입 | 뜻 |\n|---|---|\n| `String` | 소유한, 늘어날 수 있는 문자열 (힙) |\n| `&str` | 문자열의 일부(또는 전체)를 빌린 조각. `\"리터럴\"`도 &str |\n| `&[T]` | 배열·벡터의 일부를 빌린 조각 |\n\n> 함수 매개변수는 `&String`보다 `&str`, `&Vec<T>`보다 `&[T]`로 받는 게 좋아요. 더 많은 종류의 값을 받을 수 있어요.\n\n> 한글은 한 글자가 3바이트라 `&s[0..1]`처럼 글자 중간을 자르면 panic이 나요. 글자 단위로 다룰 땐 `.chars()`를 써요."
+      }
+    ]
+  },
+  {
+    "id": "RUST_6_STRUCTS",
+    "filename": "rust-06-structs.md",
+    "title": "Rust 6. 구조체와 메서드",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_6_STRUCTS_cell_0",
+        "type": "markdown",
+        "content": "# Rust 6. 구조체와 메서드\n\n## 1. 구조체 정의와 사용"
+      },
+      {
+        "id": "RUST_6_STRUCTS_cell_1",
+        "type": "code",
+        "content": "#[derive(Debug)]               // {:?}로 출력할 수 있게\nstruct Student {\n    name: String,\n    grade: u8,\n    active: bool,\n}\n\nfn main() {\n    let mut s = Student {\n        name: String::from(\"민수\"),\n        grade: 2,\n        active: true,\n    };\n    s.grade += 1;                         // 바꾸려면 변수 전체가 mut\n    println!(\"{} {}학년\", s.name, s.grade);\n    println!(\"{:?}\", s);\n    println!(\"{:#?}\", s);                 // 보기 좋게 줄 바꿈\n\n    let s2 = Student { name: String::from(\"지수\"), ..s };   // 나머지 필드는 s에서\n    println!(\"{} {}학년 {}\", s2.name, s2.grade, s2.active);\n}\n"
+      },
+      {
+        "id": "RUST_6_STRUCTS_cell_2",
+        "type": "markdown",
+        "content": "## 2. impl — 메서드와 연관 함수"
+      },
+      {
+        "id": "RUST_6_STRUCTS_cell_3",
+        "type": "code",
+        "content": "#[derive(Debug, Clone, Copy)]\nstruct Rect {\n    w: f64,\n    h: f64,\n}\n\nimpl Rect {\n    // 연관 함수 (self 없음) — Rect::new(...)로 부름. 생성자 역할\n    fn new(w: f64, h: f64) -> Self {\n        Rect { w, h }\n    }\n    fn square(size: f64) -> Self {\n        Rect { w: size, h: size }\n    }\n    // &self: 읽기만\n    fn area(&self) -> f64 {\n        self.w * self.h\n    }\n    fn can_hold(&self, other: &Rect) -> bool {\n        self.w > other.w && self.h > other.h\n    }\n    // &mut self: 값을 바꿈\n    fn scale(&mut self, k: f64) {\n        self.w *= k;\n        self.h *= k;\n    }\n}\n\nfn main() {\n    let mut big = Rect::new(4.0, 3.0);\n    let small = Rect::square(2.0);\n    println!(\"넓이 {} / 작은 걸 담을 수 있나? {}\", big.area(), big.can_hold(&small));\n    big.scale(2.0);\n    println!(\"{:?} 넓이 {}\", big, big.area());\n}\n"
+      },
+      {
+        "id": "RUST_6_STRUCTS_cell_4",
+        "type": "markdown",
+        "content": "| 첫 매개변수 | 뜻 | 부르는 쪽 |\n|---|---|---|\n| `&self` | 빌려서 읽기 | 그대로 |\n| `&mut self` | 빌려서 바꾸기 | 변수가 `let mut` |\n| `self` | 값을 가져가 소비 | 부른 뒤 그 값은 못 씀 |\n| (없음) | 연관 함수 | `타입::함수()` |\n\n## 3. 튜플 구조체와 유닛 구조체"
+      },
+      {
+        "id": "RUST_6_STRUCTS_cell_5",
+        "type": "code",
+        "content": "struct Meters(f64);           // 이름 있는 튜플 — 단위를 타입으로 구분\nstruct Seconds(f64);\nstruct Marker;                // 필드 없는 유닛 구조체\n\nfn speed(d: Meters, t: Seconds) -> f64 {\n    d.0 / t.0\n}\n\nfn main() {\n    println!(\"{} m/s\", speed(Meters(100.0), Seconds(12.5)));\n    let _m = Marker;\n    // speed(Seconds(12.5), Meters(100.0));   ← 순서를 바꾸면 타입 오류로 잡아 줌\n}\n"
+      }
+    ]
+  },
+  {
+    "id": "RUST_7_ENUMS",
+    "filename": "rust-07-enums.md",
+    "title": "Rust 7. enum과 match · Option",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_7_ENUMS_cell_0",
+        "type": "markdown",
+        "content": "# Rust 7. enum과 match · Option\n\n## 1. 값을 품는 enum\n\nRust의 enum은 \"이것 아니면 저것\"을 나타내고, **경우마다 다른 데이터**를 담을 수 있어요."
+      },
+      {
+        "id": "RUST_7_ENUMS_cell_1",
+        "type": "code",
+        "content": "#[derive(Debug)]\nenum Message {\n    Quit,                         // 데이터 없음\n    Move { x: i32, y: i32 },      // 이름 있는 필드\n    Write(String),                // 값 하나\n    Color(u8, u8, u8),            // 값 여러 개\n}\n\nfn handle(m: &Message) -> String {\n    match m {\n        Message::Quit => \"종료\".to_string(),\n        Message::Move { x, y } => format!(\"({x}, {y})로 이동\"),\n        Message::Write(text) => format!(\"글쓰기: {text}\"),\n        Message::Color(r, g, b) => format!(\"색 #{:02x}{:02x}{:02x}\", r, g, b),\n    }\n}\n\nfn main() {\n    let msgs = [\n        Message::Move { x: 3, y: -1 },\n        Message::Write(String::from(\"안녕\")),\n        Message::Color(255, 128, 0),\n        Message::Quit,\n    ];\n    for m in &msgs {\n        println!(\"{}\", handle(m));\n    }\n}\n"
+      },
+      {
+        "id": "RUST_7_ENUMS_cell_2",
+        "type": "markdown",
+        "content": "> match는 **모든 경우**를 다뤄야 컴파일돼요(E0004). 나중에 enum에 경우가 추가되면 컴파일러가 고칠 곳을 전부 알려 줘요.\n\n## 2. Option — null 대신\n\nRust에는 null이 없어요. \"값이 없을 수도 있음\"은 `Option<T>`로 나타내요.\n\n```rust\nenum Option<T> {\n    Some(T),\n    None,\n}\n```"
+      },
+      {
+        "id": "RUST_7_ENUMS_cell_3",
+        "type": "code",
+        "content": "fn find_index(names: &[&str], target: &str) -> Option<usize> {\n    for (i, n) in names.iter().enumerate() {\n        if *n == target {\n            return Some(i);\n        }\n    }\n    None\n}\n\nfn main() {\n    let names = [\"민수\", \"지수\", \"철수\"];\n    for t in [\"지수\", \"영희\"] {\n        match find_index(&names, t) {\n            Some(i) => println!(\"{t}: {i}번째\"),\n            None => println!(\"{t}: 없음\"),\n        }\n    }\n\n    // 짧게 쓰는 방법들\n    let found = find_index(&names, \"철수\");\n    if let Some(i) = found {\n        println!(\"if let으로 꺼내기: {i}\");\n    }\n    println!(\"기본값: {}\", find_index(&names, \"영희\").unwrap_or(999));\n    println!(\"변환: {:?}\", found.map(|i| i + 1));\n}\n"
+      },
+      {
+        "id": "RUST_7_ENUMS_cell_4",
+        "type": "markdown",
+        "content": "| 메서드 | Some(v)일 때 | None일 때 |\n|---|---|---|\n| `unwrap()` | v | **panic** (조심!) |\n| `unwrap_or(d)` | v | d |\n| `map(f)` | Some(f(v)) | None |\n| `is_some()` / `is_none()` | true / false | false / true |\n| `if let Some(v) = x { }` | 블록 실행 | 건너뜀 |\n\n## 3. match 더 쓰기 — 가드와 바인딩"
+      },
+      {
+        "id": "RUST_7_ENUMS_cell_5",
+        "type": "code",
+        "content": "fn describe(n: i32) -> &'static str {\n    match n {\n        i32::MIN..=-1 => \"음수\",\n        0 => \"영\",\n        x if x % 2 == 0 => \"양의 짝수\",   // 가드 조건\n        _ => \"양의 홀수\",\n    }\n}\n\nfn main() {\n    for n in [-3, 0, 4, 7] {\n        println!(\"{n}: {}\", describe(n));\n    }\n}\n"
+      }
+    ]
+  },
+  {
+    "id": "RUST_8_ERRORS",
+    "filename": "rust-08-errors.md",
+    "title": "Rust 8. 에러 처리 — panic, Result, ? 연산자",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_8_ERRORS_cell_0",
+        "type": "markdown",
+        "content": "# Rust 8. 에러 처리 — panic, Result, ? 연산자\n\nRust는 에러를 두 종류로 나눠요.\n\n| 종류 | 언제 | 방법 |\n|---|---|---|\n| **복구 불가능** | 버그, 절대 일어나면 안 되는 상황 | `panic!` — 프로그램을 멈춤 |\n| **복구 가능** | 파일이 없음, 입력이 숫자가 아님 | `Result<T, E>` — 호출한 쪽이 처리 |\n\n## 1. Result\n\n```rust\nenum Result<T, E> {\n    Ok(T),    // 성공과 그 값\n    Err(E),   // 실패와 그 이유\n}\n```"
+      },
+      {
+        "id": "RUST_8_ERRORS_cell_1",
+        "type": "code",
+        "content": "fn parse_age(s: &str) -> Result<u8, String> {\n    let n: i32 = s.trim().parse().map_err(|_| format!(\"'{s}'는 숫자가 아니에요\"))?;\n    if !(0..=150).contains(&n) {\n        return Err(format!(\"{n}살은 범위를 벗어났어요\"));\n    }\n    Ok(n as u8)\n}\n\nfn main() {\n    for input in [\"17\", \" 42 \", \"열일곱\", \"200\"] {\n        match parse_age(input) {\n            Ok(age) => println!(\"✔ {age}살\"),\n            Err(e) => println!(\"✘ {e}\"),\n        }\n    }\n}\n"
+      },
+      {
+        "id": "RUST_8_ERRORS_cell_2",
+        "type": "markdown",
+        "content": "## 2. ? 연산자 — 에러를 위로 넘기기\n\n`?`는 \"Ok면 값을 꺼내고, Err면 그 에러를 그대로 반환하며 함수를 끝낸다\"는 뜻이에요. 에러 처리 코드를 아주 짧게 만들어 줘요."
+      },
+      {
+        "id": "RUST_8_ERRORS_cell_3",
+        "type": "code",
+        "content": "use std::num::ParseIntError;\n\nfn sum_csv(line: &str) -> Result<i32, ParseIntError> {\n    let mut total = 0;\n    for part in line.split(',') {\n        total += part.trim().parse::<i32>()?;   // 하나라도 실패하면 바로 Err 반환\n    }\n    Ok(total)\n}\n\nfn main() {\n    println!(\"{:?}\", sum_csv(\"1, 2, 3\"));\n    println!(\"{:?}\", sum_csv(\"1, 둘, 3\"));\n}\n"
+      },
+      {
+        "id": "RUST_8_ERRORS_cell_4",
+        "type": "markdown",
+        "content": "> `?`는 Result(또는 Option)를 돌려주는 함수 안에서만 쓸 수 있어요. main도 `fn main() -> Result<(), Box<dyn std::error::Error>>`로 선언하면 ?를 쓸 수 있어요.\n\n## 3. panic과 unwrap"
+      },
+      {
+        "id": "RUST_8_ERRORS_cell_5",
+        "type": "code",
+        "content": "fn main() {\n    let v = vec![1, 2, 3];\n    println!(\"{:?}\", v.get(10));        // 안전: None\n    let ok: Result<i32, String> = Ok(5);\n    println!(\"{}\", ok.clone().unwrap());   // Ok라서 5 (unwrap은 값을 가져가서 clone 후 사용)\n    println!(\"{}\", ok.expect(\"여기서 실패하면 이 메시지와 함께 panic\"));\n    // v[10];                           // ← 주석을 풀면 index out of bounds panic\n}\n"
+      },
+      {
+        "id": "RUST_8_ERRORS_cell_6",
+        "type": "markdown",
+        "content": "| 메서드 | 쓰는 곳 |\n|---|---|\n| `unwrap()` / `expect(\"이유\")` | 실패하면 버그인 곳, 예제·테스트 |\n| `unwrap_or(기본값)` / `unwrap_or_default()` | 실패하면 기본값을 쓸 곳 |\n| `match` / `if let` | 성공·실패를 각각 처리할 곳 |\n| `?` | 에러를 호출한 쪽에 맡길 곳 |"
+      }
+    ]
+  },
+  {
+    "id": "RUST_9_COLLECTIONS",
+    "filename": "rust-09-collections.md",
+    "title": "Rust 9. 컬렉션 — Vec, String, HashMap",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_9_COLLECTIONS_cell_0",
+        "type": "markdown",
+        "content": "# Rust 9. 컬렉션 — Vec, String, HashMap\n\n## 1. Vec — 늘어나는 배열"
+      },
+      {
+        "id": "RUST_9_COLLECTIONS_cell_1",
+        "type": "code",
+        "content": "fn main() {\n    let mut v: Vec<i32> = Vec::new();\n    v.push(3);\n    v.push(1);\n    v.push(4);\n    let mut w = vec![10, 20, 30];        // 매크로로 바로 만들기\n\n    println!(\"{:?} 길이 {}\", v, v.len());\n    println!(\"첫 값 {}, 안전하게 {:?}\", v[0], v.get(99));\n    println!(\"pop: {:?}, 남은 것 {:?}\", w.pop(), w);\n\n    v.sort();\n    println!(\"정렬 {:?}, 4가 있나? {}\", v, v.contains(&4));\n\n    for x in &mut v {    // 가변으로 빌려 돌면서 바꾸기\n        *x *= 10;\n    }\n    println!(\"{:?}\", v);\n}\n"
+      },
+      {
+        "id": "RUST_9_COLLECTIONS_cell_2",
+        "type": "markdown",
+        "content": "> `for x in &v` 빌려서 읽기 / `for x in &mut v` 빌려서 바꾸기 / `for x in v` 값을 가져가며(v 소비) 돌기\n\n## 2. String"
+      },
+      {
+        "id": "RUST_9_COLLECTIONS_cell_3",
+        "type": "code",
+        "content": "fn main() {\n    let mut s = String::from(\"Rust\");\n    s.push(' ');                    // 글자 하나\n    s.push_str(\"는 빠르다\");        // 문자열\n    let t = s.clone() + \"!\";       // + 는 왼쪽 String을 가져가서 새로 만듦\n    let u = format!(\"{} / {}\", s, t); // format!은 아무것도 가져가지 않음\n    println!(\"{u}\");\n\n    let hello = \"안녕하세요\";\n    println!(\"바이트 {}, 글자 {}\", hello.len(), hello.chars().count());\n    println!(\"거꾸로: {}\", hello.chars().rev().collect::<String>());\n    println!(\"{:?}\", \"a,b,,c\".split(',').collect::<Vec<_>>());\n    println!(\"{}\", \"  공백  \".trim());\n    println!(\"{}\", \"rust\".to_uppercase().replace(\"UST\", \"ust!\"));\n}\n"
+      },
+      {
+        "id": "RUST_9_COLLECTIONS_cell_4",
+        "type": "markdown",
+        "content": "> 한글은 UTF-8로 한 글자가 3바이트라 `len()`은 바이트 수예요. 글자 단위로 셀 땐 `chars()`를 써요. Rust는 `s[0]`처럼 문자열을 인덱스로 꺼내는 걸 막아서 글자가 잘리는 실수를 예방해요.\n\n## 3. HashMap"
+      },
+      {
+        "id": "RUST_9_COLLECTIONS_cell_5",
+        "type": "code",
+        "content": "use std::collections::HashMap;\n\nfn main() {\n    let mut scores: HashMap<String, u32> = HashMap::new();\n    scores.insert(String::from(\"민수\"), 80);\n    scores.insert(String::from(\"지수\"), 95);\n    scores.insert(String::from(\"민수\"), 85);           // 같은 키면 덮어쓰기\n\n    println!(\"지수: {:?}\", scores.get(\"지수\"));\n    println!(\"영희: {}\", scores.get(\"영희\").copied().unwrap_or(0));\n\n    // 단어 세기: entry().or_insert()\n    let text = \"rust is fast rust is safe\";\n    let mut count: HashMap<&str, i32> = HashMap::new();\n    for w in text.split_whitespace() {\n        *count.entry(w).or_insert(0) += 1;\n    }\n    let mut pairs: Vec<_> = count.into_iter().collect();\n    pairs.sort();                                    // HashMap은 순서가 없어서 정렬해서 출력\n    println!(\"{:?}\", pairs);\n}\n"
+      },
+      {
+        "id": "RUST_9_COLLECTIONS_cell_6",
+        "type": "markdown",
+        "content": "| 하고 싶은 것 | 코드 |\n|---|---|\n| 넣기 / 덮어쓰기 | `map.insert(k, v)` |\n| 꺼내기 (Option) | `map.get(&k)` |\n| 없을 때만 넣기 | `map.entry(k).or_insert(v)` |\n| 지우기 | `map.remove(&k)` |\n| 키 순서가 필요하면 | `BTreeMap` 사용 |"
+      }
+    ]
+  },
+  {
+    "id": "RUST_10_TRAITS",
+    "filename": "rust-10-traits.md",
+    "title": "Rust 10. 트레이트와 제네릭",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_10_TRAITS_cell_0",
+        "type": "markdown",
+        "content": "# Rust 10. 트레이트와 제네릭\n\n## 1. 트레이트 — 공통 기능의 약속\n\n트레이트는 \"이 타입은 이런 메서드를 가진다\"는 약속이에요. 다른 언어의 인터페이스와 비슷해요."
+      },
+      {
+        "id": "RUST_10_TRAITS_cell_1",
+        "type": "code",
+        "content": "trait Shape {\n    fn area(&self) -> f64;\n    fn name(&self) -> String {          // 기본 구현 (덮어쓸 수 있음)\n        String::from(\"도형\")\n    }\n}\n\nstruct Circle { r: f64 }\nstruct Square { side: f64 }\n\nimpl Shape for Circle {\n    fn area(&self) -> f64 { 3.14159 * self.r * self.r }\n    fn name(&self) -> String { String::from(\"원\") }\n}\n\nimpl Shape for Square {\n    fn area(&self) -> f64 { self.side * self.side }\n}\n\nfn main() {\n    let shapes: Vec<Box<dyn Shape>> = vec![Box::new(Circle { r: 1.0 }), Box::new(Square { side: 2.0 })];\n    for s in &shapes {\n        println!(\"{}: {:.2}\", s.name(), s.area());\n    }\n}\n"
+      },
+      {
+        "id": "RUST_10_TRAITS_cell_2",
+        "type": "markdown",
+        "content": "> `Box<dyn Shape>`는 \"Shape를 구현한 무엇이든\"을 한 벡터에 담는 방법이에요(동적 디스패치).\n\n## 2. 제네릭과 트레이트 경계"
+      },
+      {
+        "id": "RUST_10_TRAITS_cell_3",
+        "type": "code",
+        "content": "use std::fmt::Display;\n\n// T는 비교(PartialOrd)와 복사(Copy)가 되는 타입이면 무엇이든\nfn largest<T: PartialOrd + Copy>(items: &[T]) -> T {\n    let mut best = items[0];\n    for &x in items {\n        if x > best { best = x; }\n    }\n    best\n}\n\n// where 절로 길어진 경계를 정리\nfn show_pair<A, B>(a: A, b: B) -> String\nwhere\n    A: Display,\n    B: Display,\n{\n    format!(\"<{a}, {b}>\")\n}\n\nfn main() {\n    println!(\"{}\", largest(&[3, 9, 2]));\n    println!(\"{}\", largest(&[1.5, -2.0, 0.3]));\n    println!(\"{}\", largest(&['가', '하', '나']));\n    println!(\"{}\", show_pair(\"점수\", 100));\n}\n"
+      },
+      {
+        "id": "RUST_10_TRAITS_cell_4",
+        "type": "markdown",
+        "content": "> 제네릭 함수는 컴파일러가 실제로 쓰인 타입마다 코드를 따로 만들어요(단형화). 그래서 유연하면서도 속도 손해가 없어요.\n\n## 3. 자주 쓰는 표준 트레이트와 derive"
+      },
+      {
+        "id": "RUST_10_TRAITS_cell_5",
+        "type": "code",
+        "content": "use std::fmt;\n\n#[derive(Debug, Clone, PartialEq, PartialOrd)]\nstruct Version(u32, u32);\n\nimpl fmt::Display for Version {\n    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {\n        write!(f, \"v{}.{}\", self.0, self.1)\n    }\n}\n\nfn main() {\n    let a = Version(1, 2);\n    let b = a.clone();\n    println!(\"{} {:?} 같은가? {} 더 새것? {}\", a, b, a == b, Version(2, 0) > a);\n}\n"
+      },
+      {
+        "id": "RUST_10_TRAITS_cell_6",
+        "type": "markdown",
+        "content": "| 트레이트 | 주는 기능 | derive 가능 |\n|---|---|---|\n| `Debug` | `{:?}` 출력 | ✔ |\n| `Display` | `{}` 출력 | 직접 구현 |\n| `Clone` / `Copy` | `.clone()` / 대입 시 복사 | ✔ |\n| `PartialEq` / `Eq` | `==` 비교 | ✔ |\n| `PartialOrd` / `Ord` | `<`, `>` 비교, 정렬 | ✔ |\n| `Default` | 기본값 `T::default()` | ✔ |"
+      }
+    ]
+  },
+  {
+    "id": "RUST_11_ITERATORS",
+    "filename": "rust-11-iterators.md",
+    "title": "Rust 11. 반복자와 클로저",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_11_ITERATORS_cell_0",
+        "type": "markdown",
+        "content": "# Rust 11. 반복자와 클로저\n\n## 1. 클로저 — 이름 없는 함수"
+      },
+      {
+        "id": "RUST_11_ITERATORS_cell_1",
+        "type": "code",
+        "content": "fn main() {\n    let add = |a: i32, b: i32| a + b;     // 타입은 대부분 추론돼요\n    let square = |x| x * x;\n    println!(\"{} {}\", add(2, 3), square(7));\n\n    let bonus = 10;\n    let with_bonus = |score: i32| score + bonus;   // 바깥 변수 bonus를 캡처\n    println!(\"{}\", with_bonus(80));\n\n    let mut log = Vec::new();\n    let mut record = |msg: &str| log.push(msg.to_string());  // 캡처한 것을 바꾸면 mut\n    record(\"시작\");\n    record(\"끝\");\n    println!(\"{:?}\", log);\n}\n"
+      },
+      {
+        "id": "RUST_11_ITERATORS_cell_2",
+        "type": "markdown",
+        "content": "## 2. 반복자 어댑터\n\n반복자는 **게을러서**, `collect()`나 `sum()` 같은 \"소비\" 메서드가 불릴 때 비로소 돌아요."
+      },
+      {
+        "id": "RUST_11_ITERATORS_cell_3",
+        "type": "code",
+        "content": "fn main() {\n    let nums = vec![3, 8, 1, 9, 4, 6];\n\n    let evens: Vec<i32> = nums.iter().filter(|&&x| x % 2 == 0).cloned().collect();\n    let doubled: Vec<i32> = nums.iter().map(|x| x * 2).collect();\n    let total: i32 = nums.iter().sum();\n    let max = nums.iter().max();\n    let first_big = nums.iter().find(|&&x| x > 5);\n    let all_pos = nums.iter().all(|&x| x > 0);\n    let count = nums.iter().filter(|&&x| x > 3).count();\n\n    println!(\"짝수 {:?}\", evens);\n    println!(\"두 배 {:?}\", doubled);\n    println!(\"합 {} 최대 {:?} 처음 5 초과 {:?} 모두 양수 {} 3 초과 개수 {}\", total, max, first_big, all_pos, count);\n\n    // 체이닝: 홀수만 제곱해서 더하기\n    let s: i32 = (1..=10).filter(|x| x % 2 == 1).map(|x| x * x).sum();\n    println!(\"홀수 제곱합 {}\", s);\n\n    // enumerate, zip, skip, take\n    for (i, (a, b)) in [\"가\", \"나\", \"다\"].iter().zip([1, 2, 3]).enumerate().skip(1).take(2) {\n        println!(\"{i}: {a}{b}\");\n    }\n}\n"
+      },
+      {
+        "id": "RUST_11_ITERATORS_cell_4",
+        "type": "markdown",
+        "content": "| 어댑터 (게으름) | 소비자 (실행) |\n|---|---|\n| `map`, `filter`, `enumerate`, `zip`, `rev`, `skip`, `take`, `chain`, `cloned` | `collect`, `sum`, `count`, `max`, `min`, `find`, `any`, `all`, `fold`, `for_each` |\n\n## 3. iter, iter_mut, into_iter"
+      },
+      {
+        "id": "RUST_11_ITERATORS_cell_5",
+        "type": "code",
+        "content": "fn main() {\n    let mut v = vec![1, 2, 3];\n    for x in v.iter() { print!(\"{} \", x); }        // &i32: 빌려서 읽기\n    for x in v.iter_mut() { *x += 10; }            // &mut i32: 빌려서 바꾸기\n    println!(\"{:?}\", v);\n    let owned: Vec<String> = v.into_iter().map(|x| format!(\"#{x}\")).collect();  // i32를 가져감\n    println!(\"{:?}\", owned);\n    // println!(\"{:?}\", v);   ← into_iter가 v를 소비해서 오류\n}\n"
+      },
+      {
+        "id": "RUST_11_ITERATORS_cell_6",
+        "type": "markdown",
+        "content": "## 4. fold — 누적하기"
+      },
+      {
+        "id": "RUST_11_ITERATORS_cell_7",
+        "type": "code",
+        "content": "fn main() {\n    let words = [\"rust\", \"is\", \"fun\"];\n    let sentence = words.iter().fold(String::new(), |mut acc, w| {\n        if !acc.is_empty() { acc.push(' '); }\n        acc.push_str(w);\n        acc\n    });\n    println!(\"{sentence}\");\n    let product = (1..=5).fold(1u64, |acc, x| acc * x);\n    println!(\"5! = {product}\");\n}\n"
+      },
+      {
+        "id": "RUST_11_ITERATORS_cell_8",
+        "type": "markdown",
+        "content": "> 반복자 체이닝은 컴파일러가 for 문과 같은 속도의 코드로 바꿔 줘요(제로 코스트 추상화). 읽기 좋은 쪽을 고르면 돼요."
+      }
+    ]
+  },
+  {
+    "id": "RUST_12_LIFETIMES",
+    "filename": "rust-12-lifetimes.md",
+    "title": "Rust 12. 수명(lifetime)과 다음 걸음",
+    "category": "rust",
+    "cells": [
+      {
+        "id": "RUST_12_LIFETIMES_cell_0",
+        "type": "markdown",
+        "content": "# Rust 12. 수명(lifetime)과 다음 걸음\n\n## 1. 수명이 왜 필요할까\n\n참조는 원래 값보다 오래 살 수 없어요(5장 규칙 ②). 대부분은 컴파일러가 알아서 확인하지만, **참조를 돌려주는 함수**에서 \"어느 입력에서 온 참조인지\" 알 수 없을 때는 우리가 적어 줘야 해요.\n\n```rust\nfn longest(a: &str, b: &str) -> &str {   // ← E0106: missing lifetime specifier\n    if a.len() >= b.len() { a } else { b }\n}\n```"
+      },
+      {
+        "id": "RUST_12_LIFETIMES_cell_1",
+        "type": "code",
+        "content": "// 'a: \"결과는 a와 b 둘 다 살아 있는 동안만 유효하다\"\nfn longest<'a>(a: &'a str, b: &'a str) -> &'a str {\n    if a.len() >= b.len() { a } else { b }\n}\n\nfn main() {\n    let s1 = String::from(\"러스트\");\n    let result;\n    {\n        let s2 = String::from(\"페리스와 친구들\");\n        result = longest(&s1, &s2);\n        println!(\"더 긴 것: {}\", result);   // s2가 살아 있는 동안 사용 → OK\n    }\n    // println!(\"{}\", result);   ← s2가 사라진 뒤라 오류 (E0597)\n}\n"
+      },
+      {
+        "id": "RUST_12_LIFETIMES_cell_2",
+        "type": "markdown",
+        "content": "> 수명 표시는 값의 수명을 늘리거나 바꾸지 않아요. 참조들 사이의 **관계를 컴파일러에게 알려 주는 것**뿐이에요.\n\n## 2. 수명 생략 규칙\n\n다음 경우엔 컴파일러가 알아서 정해 줘서 안 써도 돼요.\n\n- 참조 입력이 **하나**면, 결과는 그 입력과 같은 수명 (`fn first(s: &str) -> &str`)\n- 메서드에 `&self`가 있으면, 결과는 self와 같은 수명\n\n## 3. 구조체에 참조 담기"
+      },
+      {
+        "id": "RUST_12_LIFETIMES_cell_3",
+        "type": "code",
+        "content": "struct Excerpt<'a> {\n    part: &'a str,     // 이 구조체는 part가 가리키는 문자열보다 오래 살 수 없음\n}\n\nimpl<'a> Excerpt<'a> {\n    fn shout(&self) -> String {\n        self.part.to_uppercase()\n    }\n}\n\nfn main() {\n    let novel = String::from(\"call me ishmael. some years ago...\");\n    let first = novel.split('.').next().unwrap();\n    let ex = Excerpt { part: first };\n    println!(\"{} / {}\", ex.part, ex.shout());\n}\n"
+      },
+      {
+        "id": "RUST_12_LIFETIMES_cell_4",
+        "type": "markdown",
+        "content": "> 처음에는 구조체에 참조 대신 `String` 같은 **소유한 값**을 넣는 게 훨씬 쉬워요. 수명은 성능이 정말 필요할 때 써도 늦지 않아요.\n\n## 4. 다음 걸음\n\n| 주제 | 키워드 |\n|---|---|\n| 스마트 포인터 | `Box`, `Rc`, `RefCell`, `Arc` |\n| 동시성 | `std::thread`, `Mutex`, 채널(`mpsc`) — 빌림 규칙이 데이터 경쟁을 막아 줌 |\n| 비동기 | `async`/`.await`, tokio |\n| 모듈과 크레이트 | `mod`, `pub`, `use`, crates.io |\n| 테스트 | `#[test]`, `cargo test` |\n| 실전 | 웹 서버(axum), CLI(clap), WebAssembly(wasm-bindgen) |\n\n추천 자료: 공식 책 「The Rust Programming Language」(한국어 번역판도 있어요), Rust by Example, Rustlings(작은 연습 문제 모음)."
+      }
+    ]
   }
 ];
 
@@ -3274,6 +3795,426 @@ export const extraQuizzes: ChapterQuiz[] = [
         ],
         "correctIndex": 2,
         "explanation": "yield 앞은 들어갈 때, yield에서 with 블록이 실행되고, 뒤(finally)는 나갈 때 실행됩니다."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_1_START",
+    "questions": [
+      {
+        "question": "Rust 프로그램이 시작되는 함수는?",
+        "options": [
+          "fn main()",
+          "fn start()",
+          "public static void main"
+        ],
+        "correctIndex": 0,
+        "explanation": "Rust도 C·Java처럼 main 함수에서 시작해요."
+      },
+      {
+        "question": "println! 끝의 느낌표가 뜻하는 것은?",
+        "options": [
+          "중요한 함수라는 표시",
+          "매크로라는 표시",
+          "예외를 던질 수 있다는 표시"
+        ],
+        "correctIndex": 1,
+        "explanation": "이름 끝의 !는 매크로예요. 컴파일할 때 코드로 펼쳐져서 {} 개수와 인자 개수가 맞는지도 검사해 줘요."
+      },
+      {
+        "question": "새 프로젝트를 만들고 실행하는 cargo 명령의 순서로 맞는 것은?",
+        "options": [
+          "cargo new → cargo run",
+          "cargo init → cargo start",
+          "rustc new → rustc run"
+        ],
+        "correctIndex": 0,
+        "explanation": "cargo new로 프로젝트를 만들고, 폴더 안에서 cargo run으로 빌드와 실행을 한 번에 해요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_2_VARIABLES",
+    "questions": [
+      {
+        "question": "값을 나중에 바꿀 변수를 선언하는 방법은?",
+        "options": [
+          "let x = 0;",
+          "let mut x = 0;",
+          "var x = 0;"
+        ],
+        "correctIndex": 1,
+        "explanation": "Rust 변수는 기본이 불변이라 바꿀 거면 mut를 붙여요."
+      },
+      {
+        "question": "타입을 적지 않은 정수와 실수의 기본 타입은?",
+        "options": [
+          "i32와 f64",
+          "i64와 f32",
+          "isize와 f64"
+        ],
+        "correctIndex": 0,
+        "explanation": "정수 리터럴은 i32, 실수 리터럴은 f64가 기본이에요."
+      },
+      {
+        "question": "섀도잉에 대한 설명으로 맞는 것은?",
+        "options": [
+          "같은 변수의 값을 바꾸는 것이라 mut가 필요하다",
+          "let으로 같은 이름의 새 변수를 만들어 앞의 것을 가린다. 타입도 바꿀 수 있다",
+          "다른 함수의 변수를 빌려 쓰는 것이다"
+        ],
+        "correctIndex": 1,
+        "explanation": "섀도잉은 새 변수를 만드는 거라 mut 없이도 되고 타입이 달라져도 돼요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_3_FUNCTIONS",
+    "questions": [
+      {
+        "question": "다음 함수의 문제는? fn double(x: i32) -> i32 { x * 2; }",
+        "options": [
+          "문제없다",
+          "세미콜론 때문에 값을 반환하지 않아 타입 오류가 난다",
+          "매개변수에 mut가 없어서 오류다"
+        ],
+        "correctIndex": 1,
+        "explanation": "x * 2;는 문장이 되어 ()를 돌려줘요. 세미콜론을 지우거나 return x * 2;로 써야 해요."
+      },
+      {
+        "question": "for i in 1..5 에서 i가 가지는 값은?",
+        "options": [
+          "1, 2, 3, 4",
+          "1, 2, 3, 4, 5",
+          "0, 1, 2, 3, 4"
+        ],
+        "correctIndex": 0,
+        "explanation": "a..b는 b를 포함하지 않아요. 5까지 포함하려면 1..=5예요."
+      },
+      {
+        "question": "loop에서 값을 돌려주며 빠져나오는 방법은?",
+        "options": [
+          "return 값;",
+          "break 값;",
+          "exit(값);"
+        ],
+        "correctIndex": 1,
+        "explanation": "break 값;을 쓰면 loop 전체가 그 값을 가진 식이 돼요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_4_OWNERSHIP",
+    "questions": [
+      {
+        "question": "let s2 = s1; (s1은 String) 후에 s1을 쓰면?",
+        "options": [
+          "s1과 s2가 같은 값을 출력한다",
+          "컴파일 오류 — 소유권이 s2로 이동했다",
+          "s1은 빈 문자열이 된다"
+        ],
+        "correctIndex": 1,
+        "explanation": "힙 데이터를 가진 String은 대입하면 이동해요. 둘 다 쓰려면 clone()으로 복사하거나 참조로 빌려야 해요."
+      },
+      {
+        "question": "대입해도 이동하지 않고 복사되는 타입은?",
+        "options": [
+          "i32, bool, char",
+          "String, Vec",
+          "HashMap"
+        ],
+        "correctIndex": 0,
+        "explanation": "크기가 정해진 단순 값들은 Copy 트레이트가 있어 대입하면 복사돼요."
+      },
+      {
+        "question": "값이 정리(drop)되는 시점은?",
+        "options": [
+          "프로그램이 끝날 때 한꺼번에",
+          "가비지 컬렉터가 돌 때",
+          "주인 변수가 스코프를 벗어날 때"
+        ],
+        "correctIndex": 2,
+        "explanation": "Rust는 주인이 스코프를 벗어나는 순간 자동으로 정리해요. 언제 정리되는지 코드만 보고 알 수 있어요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_5_BORROWING",
+    "questions": [
+      {
+        "question": "같은 값에 대해 동시에 가질 수 있는 참조로 맞는 것은?",
+        "options": [
+          "가변 참조 여러 개",
+          "불변 참조 여러 개 (가변 참조는 없을 때)",
+          "가변 참조와 불변 참조를 하나씩"
+        ],
+        "correctIndex": 1,
+        "explanation": "읽기용 &는 여러 개, 쓰기용 &mut는 하나만이고, 둘이 동시에 있을 수는 없어요."
+      },
+      {
+        "question": "함수가 문자열을 읽기만 할 때 매개변수 타입으로 가장 좋은 것은?",
+        "options": [
+          "String",
+          "&mut String",
+          "&str"
+        ],
+        "correctIndex": 2,
+        "explanation": "&str로 받으면 String(&String이 자동 변환)과 문자열 리터럴을 모두 받을 수 있고 소유권도 가져가지 않아요."
+      },
+      {
+        "question": "let mut v = vec![1]; let first = &v[0]; v.push(2); println!(\"{}\", first); 가 오류인 이유는?",
+        "options": [
+          "first가 v를 빌린 동안 push로 v를 바꾸려 해서",
+          "벡터는 push할 수 없어서",
+          "first가 i32라서"
+        ],
+        "correctIndex": 0,
+        "explanation": "push가 벡터를 다른 곳으로 옮길 수 있어 first가 사라진 메모리를 가리킬 위험이 있어요. 그래서 빌린 동안 수정을 막아요(E0502)."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_6_STRUCTS",
+    "questions": [
+      {
+        "question": "구조체의 값을 바꾸는 메서드의 첫 매개변수는?",
+        "options": [
+          "self",
+          "&self",
+          "&mut self"
+        ],
+        "correctIndex": 2,
+        "explanation": "값을 바꾸려면 가변으로 빌려야 해서 &mut self를 받아요. 호출하는 변수도 let mut이어야 해요."
+      },
+      {
+        "question": "fn new(w: f64) -> Self 처럼 self가 없는 함수는 어떻게 부르나요?",
+        "options": [
+          "Rect::new(1.0)",
+          "rect.new(1.0)",
+          "new Rect(1.0)"
+        ],
+        "correctIndex": 0,
+        "explanation": "self가 없는 연관 함수는 타입 이름과 ::로 불러요."
+      },
+      {
+        "question": "구조체를 {:?}로 출력하려면 무엇이 필요한가요?",
+        "options": [
+          "impl Print",
+          "#[derive(Debug)]",
+          "use std::fmt::Show;"
+        ],
+        "correctIndex": 1,
+        "explanation": "#[derive(Debug)]를 붙이면 컴파일러가 Debug 구현을 만들어 줘서 {:?}로 출력할 수 있어요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_7_ENUMS",
+    "questions": [
+      {
+        "question": "Rust에서 \"값이 없을 수 있음\"을 나타내는 방법은?",
+        "options": [
+          "null",
+          "undefined",
+          "Option<T> (Some 또는 None)"
+        ],
+        "correctIndex": 2,
+        "explanation": "Rust는 null이 없고 Option으로 나타내서, None일 때를 처리하지 않으면 컴파일이 안 돼요."
+      },
+      {
+        "question": "match가 enum의 일부 경우를 빠뜨리면?",
+        "options": [
+          "빠진 경우는 아무 일도 안 한다",
+          "컴파일 오류가 난다",
+          "실행 중 panic이 난다"
+        ],
+        "correctIndex": 1,
+        "explanation": "match는 모든 경우를 다뤄야 해요. 나머지를 한 번에 처리하려면 _ =>를 써요."
+      },
+      {
+        "question": "Some일 때만 실행하고 None이면 건너뛰는 짧은 문법은?",
+        "options": [
+          "if let Some(v) = x { ... }",
+          "match x only Some",
+          "x?.do()"
+        ],
+        "correctIndex": 0,
+        "explanation": "if let은 한 가지 경우만 관심 있을 때 match를 짧게 쓴 거예요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_8_ERRORS",
+    "questions": [
+      {
+        "question": "? 연산자가 Err를 만나면?",
+        "options": [
+          "Err를 무시하고 다음 줄로 간다",
+          "그 Err를 반환하며 현재 함수를 끝낸다",
+          "프로그램을 panic으로 멈춘다"
+        ],
+        "correctIndex": 1,
+        "explanation": "?는 에러를 위로 넘기는 연산자예요. 그래서 함수의 반환 타입도 Result(또는 Option)여야 해요."
+      },
+      {
+        "question": "사용자 입력이 숫자가 아닐 수 있을 때 알맞은 처리 방법은?",
+        "options": [
+          "panic!으로 멈춘다",
+          "Result로 돌려주고 호출한 쪽이 처리하게 한다",
+          "unwrap()으로 꺼낸다"
+        ],
+        "correctIndex": 1,
+        "explanation": "입력 오류는 충분히 일어날 수 있는 복구 가능한 에러라 Result로 다뤄요."
+      },
+      {
+        "question": "v.get(10)과 v[10]의 차이는? (v의 길이는 3)",
+        "options": [
+          "get은 None을 돌려주고, v[10]은 panic이 난다",
+          "둘 다 panic이 난다",
+          "둘 다 None을 돌려준다"
+        ],
+        "correctIndex": 0,
+        "explanation": "인덱스로 직접 접근하면 범위를 벗어날 때 panic, get은 Option으로 안전하게 알려 줘요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_9_COLLECTIONS",
+    "questions": [
+      {
+        "question": "\"안녕\".len()의 값은?",
+        "options": [
+          "2",
+          "6",
+          "1"
+        ],
+        "correctIndex": 1,
+        "explanation": "len()은 바이트 수예요. 한글은 한 글자가 3바이트라 6이고, 글자 수는 chars().count()로 세요."
+      },
+      {
+        "question": "단어별 개수를 셀 때 키가 없으면 0으로 넣고 1을 더하는 코드는?",
+        "options": [
+          "*map.entry(w).or_insert(0) += 1;",
+          "map[w] += 1;",
+          "map.get(w) + 1;"
+        ],
+        "correctIndex": 0,
+        "explanation": "entry().or_insert(0)은 값의 가변 참조를 돌려줘서 *로 바로 더할 수 있어요."
+      },
+      {
+        "question": "for x in v (v는 Vec) 다음에 v를 다시 쓰면?",
+        "options": [
+          "문제없다",
+          "오류 — for가 v를 가져가(소비해) 버렸다",
+          "v가 빈 벡터가 된다"
+        ],
+        "correctIndex": 1,
+        "explanation": "for x in v는 값을 가져가며 돌아요. 반복 후에도 쓰려면 for x in &v로 빌려서 돌아야 해요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_10_TRAITS",
+    "questions": [
+      {
+        "question": "fn largest<T: PartialOrd>(...)에서 <T: PartialOrd>의 뜻은?",
+        "options": [
+          "T는 크기 비교가 가능한 타입이어야 한다",
+          "T는 PartialOrd라는 이름의 구조체다",
+          "T는 정수여야 한다"
+        ],
+        "correctIndex": 0,
+        "explanation": "트레이트 경계는 제네릭 타입이 갖춰야 할 기능을 적는 거예요. 그래서 함수 안에서 > 비교를 쓸 수 있어요."
+      },
+      {
+        "question": "구조체를 {}로 출력하려면?",
+        "options": [
+          "#[derive(Display)]를 붙인다",
+          "std::fmt::Display 트레이트를 직접 구현한다",
+          "{}는 구조체에 쓸 수 없다"
+        ],
+        "correctIndex": 1,
+        "explanation": "Display는 derive할 수 없어서 fmt 메서드를 직접 구현해요. {:?}용 Debug는 derive할 수 있어요."
+      },
+      {
+        "question": "서로 다른 타입이지만 같은 트레이트를 구현한 값들을 한 Vec에 담으려면?",
+        "options": [
+          "Vec<Shape>",
+          "Vec<Box<dyn Shape>>",
+          "Vec<impl Shape>"
+        ],
+        "correctIndex": 1,
+        "explanation": "트레이트 객체 dyn Shape는 크기가 정해지지 않아서 Box로 감싸 담아요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_11_ITERATORS",
+    "questions": [
+      {
+        "question": "v.iter().map(|x| x * 2); 만 쓰고 끝내면?",
+        "options": [
+          "v의 모든 값이 2배가 된다",
+          "아무 일도 일어나지 않는다 (반복자는 게으르다)",
+          "새 벡터가 v에 저장된다"
+        ],
+        "correctIndex": 1,
+        "explanation": "map은 어댑터라서 collect 같은 소비자가 있어야 실제로 돌아요. 컴파일러도 경고를 내요."
+      },
+      {
+        "question": "바깥 변수를 바꾸는 클로저를 만들려면?",
+        "options": [
+          "클로저를 담는 변수를 let mut으로 선언한다",
+          "클로저 안에서 static을 쓴다",
+          "바깥 변수를 const로 바꾼다"
+        ],
+        "correctIndex": 0,
+        "explanation": "캡처한 값을 바꾸는 클로저(FnMut)는 호출할 때 자신도 바뀌므로 let mut이 필요해요."
+      },
+      {
+        "question": "벡터를 돌면서 원소를 직접 바꾸려면?",
+        "options": [
+          "v.iter()",
+          "v.iter_mut()",
+          "v.into_iter()"
+        ],
+        "correctIndex": 1,
+        "explanation": "iter_mut()은 &mut 참조를 줘서 *x += 1처럼 바꿀 수 있어요."
+      }
+    ]
+  },
+  {
+    "chapterId": "RUST_12_LIFETIMES",
+    "questions": [
+      {
+        "question": "수명 표시 'a가 하는 일은?",
+        "options": [
+          "값의 수명을 'a만큼 늘린다",
+          "참조들 사이의 수명 관계를 컴파일러에게 알려 준다",
+          "값을 힙에 할당한다"
+        ],
+        "correctIndex": 1,
+        "explanation": "수명 표시는 관계를 적는 주석 같은 거라 실행에는 영향이 없어요."
+      },
+      {
+        "question": "fn first(s: &str) -> &str 에 수명을 안 써도 되는 이유는?",
+        "options": [
+          "참조 입력이 하나라서 결과가 그 입력의 수명을 따른다고 컴파일러가 정해 준다",
+          "&str은 수명이 없어서",
+          "반환값이 복사되기 때문에"
+        ],
+        "correctIndex": 0,
+        "explanation": "수명 생략 규칙 덕분에 입력 참조가 하나면 따로 적지 않아도 돼요."
+      },
+      {
+        "question": "두 참조 중 하나를 돌려주는 함수에서 E0106 오류가 나는 이유는?",
+        "options": [
+          "함수 이름이 잘못돼서",
+          "결과가 어느 입력에서 온 참조인지 컴파일러가 알 수 없어서",
+          "참조는 반환할 수 없어서"
+        ],
+        "correctIndex": 1,
+        "explanation": "어느 입력의 수명을 따라야 하는지 알 수 없으니 <'a>로 관계를 적어 줘야 해요."
       }
     ]
   }

@@ -12,6 +12,7 @@ import { testLabel } from '../lib/pythonRuntime';
 import { optionOrder } from '../utils/optionOrder';
 import { sqlOrderMatters } from '../utils/grading';
 import { pyDatasetById } from '../data/pyDatasets';
+import { runRust } from '../lib/rustPlayground';
 import { SQL_DATASETS, DEFAULT_SQL_DATASET } from '../data/sqlSeed';
 import type { RunResponse, TestResult, PerfSpec } from '../hooks/usePyodide';
 import type { SqlResultTable } from '../hooks/useSqlRunner';
@@ -72,12 +73,14 @@ export default function ProblemWorkspace({
     problemLanguage === 'sql' ? 'query.sql (SQL 편집기)' :
     problemLanguage === 'java' ? 'Main.java (자바 편집기)' :
     problemLanguage === 'js' ? 'main.js (자바스크립트 편집기)' :
+    problemLanguage === 'rust' ? 'main.rs (Rust 편집기)' :
     'main.py (파이썬 편집기)';
   const editorPlaceholder =
     isWeb ? '여기에 HTML · CSS 코드를 직접 타이핑하여 작성하세요...' :
     problemLanguage === 'sql' ? '여기에 SQL 쿼리를 직접 타이핑하여 작성하세요...' :
     problemLanguage === 'java' ? '여기에 자바 코드를 직접 타이핑하여 작성하세요...' :
     problemLanguage === 'js' ? '여기에 자바스크립트 코드를 직접 타이핑하여 작성하세요...' :
+    problemLanguage === 'rust' ? '여기에 Rust 코드를 직접 타이핑하여 작성하세요...' :
     '여기에 파이썬 코드를 직접 타이핑하여 작성하세요...';
   // JS runs natively in the browser (Web Worker), so unlike Pyodide it has no loading phase
   // Three runners, picked by the problem's language rather than by sniffing
@@ -89,13 +92,15 @@ export default function ProblemWorkspace({
   const executeCode =
     problemLanguage === 'js' && runJsCode ? runJsCode :
     problemLanguage === 'sql' && runSqlCode ? runSqlCode :
+    // Rust runs remotely on the Rust Playground (src/lib/rustPlayground.ts).
+    problemLanguage === 'rust' ? runRust :
     runPythonCode;
 
   // Only the Python runner has a multi-second wasm init to wait on. sql.js
   // loads in well under a second and does it on first run, so blocking the
   // button on it would be worse than letting the run show its own progress.
   const isRuntimeLoading =
-    problemLanguage === 'js' || problemLanguage === 'sql' || isWeb ? false : isPyodideLoading;
+    problemLanguage === 'js' || problemLanguage === 'sql' || problemLanguage === 'rust' || isWeb ? false : isPyodideLoading;
   const previewRef = useRef<WebPreviewHandle>(null);
 
   const [code, setCode] = useState<string>(problem.initialCode || '');
@@ -300,6 +305,7 @@ export default function ProblemWorkspace({
       isWeb ? '화면을 검사하는 중...' :
       problemLanguage === 'js' ? '자바스크립트 코드를 실행 중...' :
       problemLanguage === 'sql' ? 'SQL 쿼리를 실행 중...' :
+      problemLanguage === 'rust' ? 'Rust 실행 서버에서 컴파일하고 실행 중... (몇 초 걸려요)' :
       '파이썬 코드를 컴파일하고 실행 중...'
     );
     setConsoleError(null);

@@ -19,7 +19,7 @@ import { isRunningAsApp, openInstallGuide } from '../utils/installApp';
 import { challengeYear } from '../utils/winterEvent';
 import { treeYear } from '../utils/christmasTree';
 
-type RankingMode = 'all' | 'week' | 'python' | 'pylib' | 'sql' | 'java' | 'js' | 'c' | 'html' | 'css' | 'algorithm';
+type RankingMode = 'all' | 'week' | 'python' | 'pylib' | 'sql' | 'java' | 'js' | 'c' | 'html' | 'css' | 'algorithm' | 'rust';
 
 const RANKING_TABS: { id: RankingMode; label: string }[] = [
   { id: 'all', label: '전체' },
@@ -33,6 +33,7 @@ const RANKING_TABS: { id: RankingMode; label: string }[] = [
   { id: 'css', label: 'CSS' },
   { id: 'js', label: 'JS' },
   { id: 'algorithm', label: '알고리즘' },
+  { id: 'rust', label: 'Rust' },
 ];
 
 // Solved-problem counts for the "이번 주"/per-language tabs, read from

@@ -1,6 +1,6 @@
 -- GENERATED FILE -- do not edit by hand.
 -- Regenerate with: npm run sync:problems
--- Source: src/data/problems.ts (507 problems)
+-- Source: src/data/problems.ts (552 problems)
 --
 -- Seeds/refreshes public.problems, the reference table that
 -- user_solved_problems.problem_id is validated against. Safe to re-run: it
@@ -525,7 +525,52 @@ WITH incoming (id, language, difficulty, type) AS (
   ('sqlc_t6', 'sql', 'intermediate', 'coding'),
   ('sqlc_t7', 'sql', 'intermediate', 'coding'),
   ('xmas_2026_gift1', 'python', 'basic', 'coding'),
-  ('xmas_2026_gift2', 'python', 'basic', 'coding')
+  ('xmas_2026_gift2', 'python', 'basic', 'coding'),
+  ('rust_var_1', 'rust', 'basic', 'coding'),
+  ('rust_var_2', 'rust', 'basic', 'coding'),
+  ('rust_var_3', 'rust', 'basic', 'coding'),
+  ('rust_quiz_mut', 'rust', 'basic', 'quiz'),
+  ('rust_var_4', 'rust', 'basic', 'coding'),
+  ('rust_type_1', 'rust', 'basic', 'quiz'),
+  ('rust_type_2', 'rust', 'basic', 'coding'),
+  ('rust_type_3', 'rust', 'basic', 'fill'),
+  ('rust_fn_1', 'rust', 'basic', 'coding'),
+  ('rust_quiz_expr', 'rust', 'intermediate', 'quiz'),
+  ('rust_ctrl_1', 'rust', 'basic', 'coding'),
+  ('rust_ctrl_2', 'rust', 'basic', 'coding'),
+  ('rust_ctrl_3', 'rust', 'intermediate', 'coding'),
+  ('rust_ctrl_4', 'rust', 'intermediate', 'coding'),
+  ('rust_ctrl_5', 'rust', 'intermediate', 'coding'),
+  ('rust_own_1', 'rust', 'intermediate', 'quiz'),
+  ('rust_own_2', 'rust', 'intermediate', 'coding'),
+  ('rust_own_3', 'rust', 'intermediate', 'coding'),
+  ('rust_own_4', 'rust', 'intermediate', 'coding'),
+  ('rust_own_5', 'rust', 'advanced', 'quiz'),
+  ('rust_own_6', 'rust', 'advanced', 'coding'),
+  ('rust_struct_1', 'rust', 'intermediate', 'coding'),
+  ('rust_struct_2', 'rust', 'intermediate', 'coding'),
+  ('rust_struct_3', 'rust', 'advanced', 'coding'),
+  ('rust_enum_1', 'rust', 'intermediate', 'coding'),
+  ('rust_enum_2', 'rust', 'advanced', 'coding'),
+  ('rust_opt_1', 'rust', 'intermediate', 'coding'),
+  ('rust_opt_2', 'rust', 'intermediate', 'quiz'),
+  ('rust_opt_3', 'rust', 'advanced', 'coding'),
+  ('rust_opt_4', 'rust', 'intermediate', 'fill'),
+  ('rust_col_1', 'rust', 'basic', 'coding'),
+  ('rust_col_2', 'rust', 'intermediate', 'coding'),
+  ('rust_col_3', 'rust', 'intermediate', 'coding'),
+  ('rust_col_4', 'rust', 'basic', 'fill'),
+  ('rust_iter_1', 'rust', 'intermediate', 'coding'),
+  ('rust_iter_2', 'rust', 'advanced', 'coding'),
+  ('rust_iter_3', 'rust', 'advanced', 'coding'),
+  ('rust_trait_1', 'rust', 'advanced', 'coding'),
+  ('rust_trait_2', 'rust', 'expert', 'coding'),
+  ('rust_trait_3', 'rust', 'expert', 'coding'),
+  ('rust_life_1', 'rust', 'expert', 'coding'),
+  ('rust_quiz_why', 'rust', 'basic', 'quiz'),
+  ('rust_quiz_cargo', 'rust', 'basic', 'fill'),
+  ('rust_challenge_1', 'rust', 'expert', 'coding'),
+  ('rust_challenge_2', 'rust', 'expert', 'coding')
 ),
 upserted AS (
   INSERT INTO public.problems (id, language, difficulty, type)

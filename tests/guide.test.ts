@@ -33,6 +33,12 @@ describe('학습 가이드 — guide/*.md 로 추가한 챕터', () => {
     for (const c of algo) expect(c.cells.some((x) => x.type === 'code'), c.id).toBe(true);
   });
 
+  it('Rust 12챕터, 모두 실행 가능한 예제가 있다', () => {
+    const rust = docChapters.filter((c) => c.category === 'rust');
+    expect(rust).toHaveLength(12);
+    for (const c of rust) expect(c.cells.some((x) => x.type === 'code'), c.id).toBe(true);
+  });
+
   it('머신러닝 7챕터 · LLM·RAG 5챕터, 순서대로', () => {
     const ml = docChapters.filter((c) => c.category === 'ml').map((c) => c.id);
     const llm = docChapters.filter((c) => c.category === 'llm').map((c) => c.id);

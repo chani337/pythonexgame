@@ -26,6 +26,17 @@ export function recentProblemIds(now: Date = new Date()): Set<string> {
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: '2026-11-30',
+    title: '🦀 Rust 트랙이 생겼어요',
+    items: [
+      '문제 학습에 Rust 탭: 45문제(코드 작성 34 · 퀴즈 7 · 빈칸 4). 변수와 가변성부터 소유권·빌림, 구조체, enum과 match, Option·Result, 컬렉션, 반복자, 트레이트, 수명까지 기초~챌린지로 나눴어요.',
+      'Rust 코드는 Rust 공식 온라인 실행기에서 진짜로 컴파일해서 채점해요. 컴파일 오류가 나면 흔한 오류(값의 이동, 빌림 충돌, mut 누락 등)를 한국어로 풀어 알려 줘요. 인터넷이 필요하고, 실행에 몇 초 걸릴 수 있어요.',
+      '학습 가이드에 Rust 탭 12챕터: 예제를 「실행하기」로 바로 돌려 볼 수 있어요.',
+      'Rust 랭킹 탭도 생겼고, Rust를 가장 많이 풀면 코딩 펫 「비트」가 🦀 갑각 속성이 돼요.',
+    ],
+    problemIds: ["rust_var_1", "rust_var_2", "rust_var_3", "rust_quiz_mut", "rust_var_4", "rust_type_1", "rust_type_2", "rust_type_3", "rust_fn_1", "rust_quiz_expr", "rust_ctrl_1", "rust_ctrl_2", "rust_ctrl_3", "rust_ctrl_4", "rust_ctrl_5", "rust_own_1", "rust_own_2", "rust_own_3", "rust_own_4", "rust_own_5", "rust_own_6", "rust_struct_1", "rust_struct_2", "rust_struct_3", "rust_enum_1", "rust_enum_2", "rust_opt_1", "rust_opt_2", "rust_opt_3", "rust_opt_4", "rust_col_1", "rust_col_2", "rust_col_3", "rust_col_4", "rust_iter_1", "rust_iter_2", "rust_iter_3", "rust_trait_1", "rust_trait_2", "rust_trait_3", "rust_life_1", "rust_quiz_why", "rust_quiz_cargo", "rust_challenge_1", "rust_challenge_2"],
+  },
+  {
+    date: '2026-11-30',
     title: '학습 가이드에 「머신러닝」과 「LLM·RAG」 탭',
     items: [
       '머신러닝 복습 7챕터: 개요, 과대/과소적합과 KNN, 결정 트리와 교차 검증, 앙상블과 그리드서치, 선형 회귀, 선형 분류와 평가 지표. 거리·지니 지수·경사하강법·정밀도/재현율을 파이썬으로 직접 계산해 볼 수 있어요.',

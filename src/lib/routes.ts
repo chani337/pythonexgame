@@ -39,7 +39,7 @@ const VIEW_SEGMENTS: Record<Exclude<ViewName, 'dashboard'>, true> = {
 // App paths with nothing for a search engine: they need a login and a role.
 const UNLISTED: ViewName[] = ['contest'];
 
-const DOC_CATEGORIES: DocCategory[] = ['python', 'sql', 'algorithm', 'ml', 'llm', 'java', 'js', 'c', 'html', 'css'];
+const DOC_CATEGORIES: DocCategory[] = ['python', 'sql', 'algorithm', 'rust', 'ml', 'llm', 'java', 'js', 'c', 'html', 'css'];
 
 function isViewSegment(s: string): s is Exclude<ViewName, 'dashboard'> {
   return Object.prototype.hasOwnProperty.call(VIEW_SEGMENTS, s);

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { docChapters } from '../data/docs';
 import type { DocCategory } from '../data/docs';
+import { runRust } from '../lib/rustPlayground';
 import type { DocChapter } from '../data/docs';
 import type { RunResponse } from '../hooks/usePyodide';
 import type { SqlResultTable } from '../hooks/useSqlRunner';
@@ -48,6 +49,7 @@ const DOC_CATEGORIES: {
   { key: 'sql', label: 'SQL 데이터베이스 (Database)', shortLabel: 'SQL', accent: '#0969da', border: '#0969da', activeText: '#ffffff', shadow: 'rgba(9,105,218,0.2)' },
   { key: 'algorithm', label: '알고리즘 (코딩테스트)', shortLabel: '알고리즘', accent: '#1a7f37', border: '#1a7f37', activeText: '#ffffff', shadow: 'rgba(26,127,55,0.2)' },
   { key: 'ml', label: '머신러닝 (복습)', shortLabel: '머신러닝', accent: '#c2410c', border: '#c2410c', activeText: '#ffffff', shadow: 'rgba(194,65,12,0.2)' },
+  { key: 'rust', label: 'Rust', shortLabel: 'Rust', accent: '#b23a17', border: '#b23a17', activeText: '#ffffff', shadow: 'rgba(178,58,23,0.2)' },
   { key: 'llm', label: 'LLM · RAG', shortLabel: 'LLM·RAG', accent: '#7c3aed', border: '#7c3aed', activeText: '#ffffff', shadow: 'rgba(124,58,237,0.2)' },
   { key: 'java', label: '자바 (Java)', shortLabel: 'Java', accent: '#b07219', border: '#b07219', activeText: '#ffffff', shadow: 'rgba(176,114,25,0.2)' },
   { key: 'c', label: 'C 언어', shortLabel: 'C', accent: '#5c6bc0', border: '#5c6bc0', activeText: '#ffffff', shadow: 'rgba(92,107,192,0.25)' },
@@ -61,6 +63,7 @@ const DOC_CATEGORY_TITLES: Record<DocCategory, string> = {
   sql: 'SQL 데이터베이스 학습 가이드',
   algorithm: '알고리즘 학습 가이드',
   ml: '머신러닝 복습 가이드',
+  rust: 'Rust 학습 가이드',
   llm: 'LLM · RAG 학습 가이드',
   java: 'Java 학습 가이드',
   js: '자바스크립트 학습 가이드',
@@ -73,6 +76,7 @@ const DOC_CATEGORY_DESCRIPTIONS: Record<DocCategory, string> = {
   python: 'Jupyter Notebook 기반 핵심 파트별 문서를 열람하고 파이썬 & SQL 예제 코드를 즉석에서 실행해 보세요.',
   sql: 'Jupyter Notebook 기반 핵심 파트별 문서를 열람하고 파이썬 & SQL 예제 코드를 즉석에서 실행해 보세요.',
   algorithm: '시간복잡도부터 정렬, 해시, 스택·큐, 이분탐색, 재귀, 그리디, DP, 그래프까지 코딩테스트에 나오는 순서대로 정리했어요. 예제는 파이썬으로, 바로 실행해 볼 수 있어요.',
+  rust: '설치와 cargo부터 변수, 함수, 소유권과 빌림, 구조체, enum과 match, 에러 처리, 컬렉션, 트레이트, 반복자, 수명까지 정리했어요. 예제는 「실행하기」로 Rust 공식 온라인 실행기에서 바로 돌려 볼 수 있어요(인터넷 연결 필요).',
   ml: '머신러닝 개요부터 KNN, 결정 트리, 앙상블, 선형 회귀, 선형 분류와 평가 지표까지 복습용으로 정리했어요. sklearn 코드는 읽기용이고, 거리·지니 지수·경사하강법·정밀도 같은 계산은 「실행하기」로 직접 해 볼 수 있어요.',
   llm: 'LLM이 무엇인지부터 RAG 구축(청킹·임베딩·하이브리드 검색·리랭킹·평가), 공부 순서, 모델별 특징, 꼭 읽을 논문까지 정리했어요. 코사인 유사도·RRF·어텐션 같은 핵심 계산은 바로 실행해 볼 수 있어요.',
   java: '자바 기초 문법부터 객체지향까지 핵심 파트별 문서를 열람해 보세요. (자바는 예제 코드 실행 없이 읽기 전용으로 제공됩니다.)',
@@ -115,6 +119,22 @@ const SQL_CHAPTER_PROBLEM_CATEGORIES: Record<string, string[]> = {
   SQL_13_CTE_TCL_DCL: ['재귀CTE'],
 };
 
+// Rust: by the problem categories in rust/problems.md.
+const RUST_CHAPTER_PROBLEM_CATEGORIES: Record<string, string[]> = {
+  RUST_1_START: ['Rust 소개', '변수와 출력'],
+  RUST_2_VARIABLES: ['변수와 가변성', '자료형'],
+  RUST_3_FUNCTIONS: ['함수', '제어문', '반복문'],
+  RUST_4_OWNERSHIP: ['소유권'],
+  RUST_5_BORROWING: ['빌림과 참조'],
+  RUST_6_STRUCTS: ['구조체'],
+  RUST_7_ENUMS: ['enum과 match', 'Option과 Result'],
+  RUST_8_ERRORS: ['Option과 Result'],
+  RUST_9_COLLECTIONS: ['컬렉션'],
+  RUST_10_TRAITS: ['트레이트'],
+  RUST_11_ITERATORS: ['반복자와 클로저'],
+  RUST_12_LIFETIMES: ['수명', '챌린지'],
+};
+
 function getRelatedProblems(chapter: DocChapter, allProblems: Problem[]): Problem[] {
   // HTML/CSS problem categories are written to appear verbatim in their
   // chapter's title ('폼' in "HTML 5. 폼(Form) 태그 총정리"), because the
@@ -137,6 +157,11 @@ function getRelatedProblems(chapter: DocChapter, allProblems: Problem[]): Proble
   if (chapter.category === 'algorithm') {
     const cats = ALGO_CHAPTER_PROBLEM_CATEGORIES[chapter.id] ?? [];
     return allProblems.filter((p) => p.language === 'algorithm' && cats.includes(p.category)).slice(0, 4);
+  }
+
+  if (chapter.category === 'rust') {
+    const cats = RUST_CHAPTER_PROBLEM_CATEGORIES[chapter.id] ?? [];
+    return allProblems.filter((p) => p.language === 'rust' && cats.includes(p.category)).slice(0, 4);
   }
 
   // Theory tabs: no problem set of their own yet.
@@ -442,7 +467,7 @@ export default function DocsViewer({
                 <div className="editor-frame">
                   <div className="editor-tabs" style={{ height: '36px' }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: '600', color: '#94a3b8' }}>
-                      {activeChapter.category === 'sql' ? 'SQL 예제 코드 · users · orders 테이블' : 'Python 예제 코드'}
+                      {activeChapter.category === 'sql' ? 'SQL 예제 코드 · users · orders 테이블' : activeChapter.category === 'rust' ? 'Rust 예제 코드 · Rust Playground에서 실행' : 'Python 예제 코드'}
                     </span>
                   </div>
                   <pre
@@ -461,7 +486,7 @@ export default function DocsViewer({
                     {cell.content}
                   </pre>
                   <div style={{ padding: '0.6rem 1rem', background: '#0a080f', borderTop: '1px solid #1e1b2e', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                    {activeChapter.category !== 'sql' && <button
+                    {activeChapter.category !== 'sql' && activeChapter.category !== 'rust' && <button
                       className="btn-secondary"
                       onClick={() => handleExport(cell.content)}
                       style={{
@@ -478,7 +503,7 @@ export default function DocsViewer({
                     <button
                       className="btn-primary"
                       onClick={() => handleRunCellCode(cell.id, cell.content)}
-                      disabled={outputState.isRunning || (isPyodideLoading && activeChapter.category !== 'sql')}
+                      disabled={outputState.isRunning || (isPyodideLoading && activeChapter.category !== 'sql' && activeChapter.category !== 'rust')}
                       style={{
                         padding: '0.45rem 1rem',
                         fontSize: '0.72rem',
@@ -673,7 +698,8 @@ export default function DocsViewer({
 
   const handleRunCellCode = async (cellId: string, rawCode: string) => {
     const isSql = activeChapter.category === 'sql';
-    if (isPyodideLoading && !isSql) return;
+    const isRust = activeChapter.category === 'rust';
+    if (isPyodideLoading && !isSql && !isRust) return;
 
     // Set running state
     setCodeOutputs(prev => ({
@@ -685,7 +711,7 @@ export default function DocsViewer({
       // SQL chapters run on sql.js against the same users/orders seed the SQL
       // problems use (a fresh database per run). This used to go to Python,
       // whose SQL auto-detection was removed when useSqlRunner took over.
-      const res = isSql && runSqlCode ? await runSqlCode(rawCode) : await runPythonCode(rawCode);
+      const res = isSql && runSqlCode ? await runSqlCode(rawCode) : isRust ? await runRust(rawCode) : await runPythonCode(rawCode);
       const tables = (res as { tables?: SqlResultTable[] }).tables;
       setCodeOutputs(prev => ({
         ...prev,
