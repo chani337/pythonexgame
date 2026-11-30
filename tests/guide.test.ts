@@ -33,6 +33,13 @@ describe('학습 가이드 — guide/*.md 로 추가한 챕터', () => {
     for (const c of algo) expect(c.cells.some((x) => x.type === 'code'), c.id).toBe(true);
   });
 
+  it('머신러닝 7챕터 · LLM·RAG 5챕터, 순서대로', () => {
+    const ml = docChapters.filter((c) => c.category === 'ml').map((c) => c.id);
+    const llm = docChapters.filter((c) => c.category === 'llm').map((c) => c.id);
+    expect(ml).toEqual(['ML_0_OVERVIEW', 'ML_1_INTRO', 'ML_2_KNN', 'ML_3_TREE', 'ML_4_ENSEMBLE', 'ML_5_LINEAR_REGRESSION', 'ML_6_CLASSIFICATION']);
+    expect(llm).toEqual(['LLM_0_OVERVIEW', 'LLM_1_RAG_BUILD', 'LLM_2_STUDY', 'LLM_3_MODELS', 'LLM_4_PAPERS']);
+  });
+
   it('추가 챕터마다 확인 퀴즈가 있고 정답 번호가 보기 안에 있다', () => {
     for (const ch of extraChapters) {
       const quiz = chapterQuizzes.find((q) => q.chapterId === ch.id);

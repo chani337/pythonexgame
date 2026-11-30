@@ -47,6 +47,8 @@ const DOC_CATEGORIES: {
   { key: 'python', label: '파이썬 (Python)', shortLabel: '파이썬', accent: '#1a1a1a', border: '#1a1a1a', activeText: '#ffffff', shadow: 'rgba(0,0,0,0.15)' },
   { key: 'sql', label: 'SQL 데이터베이스 (Database)', shortLabel: 'SQL', accent: '#0969da', border: '#0969da', activeText: '#ffffff', shadow: 'rgba(9,105,218,0.2)' },
   { key: 'algorithm', label: '알고리즘 (코딩테스트)', shortLabel: '알고리즘', accent: '#1a7f37', border: '#1a7f37', activeText: '#ffffff', shadow: 'rgba(26,127,55,0.2)' },
+  { key: 'ml', label: '머신러닝 (복습)', shortLabel: '머신러닝', accent: '#c2410c', border: '#c2410c', activeText: '#ffffff', shadow: 'rgba(194,65,12,0.2)' },
+  { key: 'llm', label: 'LLM · RAG', shortLabel: 'LLM·RAG', accent: '#7c3aed', border: '#7c3aed', activeText: '#ffffff', shadow: 'rgba(124,58,237,0.2)' },
   { key: 'java', label: '자바 (Java)', shortLabel: 'Java', accent: '#b07219', border: '#b07219', activeText: '#ffffff', shadow: 'rgba(176,114,25,0.2)' },
   { key: 'c', label: 'C 언어', shortLabel: 'C', accent: '#5c6bc0', border: '#5c6bc0', activeText: '#ffffff', shadow: 'rgba(92,107,192,0.25)' },
   { key: 'html', label: 'HTML', shortLabel: 'HTML', accent: '#e34f26', border: '#e34f26', activeText: '#ffffff', shadow: 'rgba(227,79,38,0.25)' },
@@ -58,6 +60,8 @@ const DOC_CATEGORY_TITLES: Record<DocCategory, string> = {
   python: '파이썬 학습 가이드',
   sql: 'SQL 데이터베이스 학습 가이드',
   algorithm: '알고리즘 학습 가이드',
+  ml: '머신러닝 복습 가이드',
+  llm: 'LLM · RAG 학습 가이드',
   java: 'Java 학습 가이드',
   js: '자바스크립트 학습 가이드',
   c: 'C 언어 학습 가이드',
@@ -69,6 +73,8 @@ const DOC_CATEGORY_DESCRIPTIONS: Record<DocCategory, string> = {
   python: 'Jupyter Notebook 기반 핵심 파트별 문서를 열람하고 파이썬 & SQL 예제 코드를 즉석에서 실행해 보세요.',
   sql: 'Jupyter Notebook 기반 핵심 파트별 문서를 열람하고 파이썬 & SQL 예제 코드를 즉석에서 실행해 보세요.',
   algorithm: '시간복잡도부터 정렬, 해시, 스택·큐, 이분탐색, 재귀, 그리디, DP, 그래프까지 코딩테스트에 나오는 순서대로 정리했어요. 예제는 파이썬으로, 바로 실행해 볼 수 있어요.',
+  ml: '머신러닝 개요부터 KNN, 결정 트리, 앙상블, 선형 회귀, 선형 분류와 평가 지표까지 복습용으로 정리했어요. sklearn 코드는 읽기용이고, 거리·지니 지수·경사하강법·정밀도 같은 계산은 「실행하기」로 직접 해 볼 수 있어요.',
+  llm: 'LLM이 무엇인지부터 RAG 구축(청킹·임베딩·하이브리드 검색·리랭킹·평가), 공부 순서, 모델별 특징, 꼭 읽을 논문까지 정리했어요. 코사인 유사도·RRF·어텐션 같은 핵심 계산은 바로 실행해 볼 수 있어요.',
   java: '자바 기초 문법부터 객체지향까지 핵심 파트별 문서를 열람해 보세요. (자바는 예제 코드 실행 없이 읽기 전용으로 제공됩니다.)',
   js: '변수부터 비동기까지 핵심 파트별 문서를 열람해 보세요. (자바스크립트도 "문제 학습" 페이지에서 실제로 실행 및 채점할 수 있어요!)',
   c: '변수와 자료형부터 포인터, 구조체, 파일 입출력까지 핵심 파트별 문서를 열람해 보세요. (C는 예제 코드 실행 없이 읽기 전용으로 제공됩니다.)',
@@ -132,6 +138,9 @@ function getRelatedProblems(chapter: DocChapter, allProblems: Problem[]): Proble
     const cats = ALGO_CHAPTER_PROBLEM_CATEGORIES[chapter.id] ?? [];
     return allProblems.filter((p) => p.language === 'algorithm' && cats.includes(p.category)).slice(0, 4);
   }
+
+  // Theory tabs: no problem set of their own yet.
+  if (chapter.category === 'ml' || chapter.category === 'llm') return [];
 
   const lang = chapter.category === 'java' ? 'java' : chapter.category === 'js' ? 'js' : chapter.category === 'c' ? 'c' : 'python';
 
@@ -698,10 +707,19 @@ export default function DocsViewer({
 
   // Helper to parse inline styles (**bold**, `code`)
   const parseInline = (text: string): React.ReactNode => {
-    const regex = /(\*\*.*?\*\*|`.*?`)/g;
+    // [text](https://…) links too: the reading lists in the LLM·RAG tab.
+    const regex = /(\*\*.*?\*\*|`.*?`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
     const splitParts = text.split(regex);
-    
+
     return splitParts.map((part, i) => {
+      const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
+      if (link) {
+        return (
+          <a key={i} href={link[2]} target="_blank" rel="noopener noreferrer" style={{ color: '#0969da', fontWeight: 600 }}>
+            {link[1]}
+          </a>
+        );
+      }
       if (part.startsWith('**') && part.endsWith('**')) {
         return <strong key={i} style={{ color: '#1a1a1a', fontWeight: '700' }}>{part.slice(2, -2)}</strong>;
       }

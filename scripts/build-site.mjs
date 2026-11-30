@@ -73,7 +73,7 @@ const totalProblems = problems.length;
 const executable = rows.filter((r) => r.runtime).reduce((a, r) => a + r.coding, 0);
 
 const DOC_META = [
-  ['python', 'Python'], ['sql', 'SQL'], ['algorithm', '알고리즘'], ['java', 'Java'],
+  ['python', 'Python'], ['sql', 'SQL'], ['algorithm', '알고리즘'], ['ml', '머신러닝'], ['llm', 'LLM·RAG'], ['java', 'Java'],
   ['c', 'C'], ['html', 'HTML'], ['css', 'CSS'], ['js', 'JavaScript'],
 ];
 const docCounts = DOC_META.map(([key, label]) => ({

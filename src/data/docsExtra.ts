@@ -966,6 +966,372 @@ export const extraChapters: ExtraChapter[] = [
     ]
   },
   {
+    "id": "LLM_0_OVERVIEW",
+    "filename": "llm-00-overview.md",
+    "title": "LLM·RAG 0. 공부 흐름과 한눈에 정리",
+    "category": "llm",
+    "cells": [
+      {
+        "id": "LLM_0_OVERVIEW_cell_0",
+        "type": "markdown",
+        "content": "# LLM·RAG 0. 공부 흐름과 한눈에 정리\n\nLLM과 RAG를 처음 공부하거나 복습할 때 보는 지도예요. 이 챕터로 큰 그림을 잡고, 1장(RAG 구축)부터 차례로 읽어 보세요.\n\n---\n\n## 🗺️ 공부 흐름\n\n| 순서 | 주제 | 핵심 키워드 |\n|---|---|---|\n| Step 1 | 기초 다지기 | 벡터·행렬, 딥러닝 기본, 토큰화, 임베딩 |\n| Step 2 | 트랜스포머 | 셀프 어텐션, Q·K·V, 인코더/디코더, BERT vs GPT |\n| Step 3 | LLM 활용 | 프롬프트, API 호출, 함수 호출, 구조화 출력 |\n| Step 4 | RAG | 청킹, 임베딩, 벡터 DB, 하이브리드 검색, 리랭커 |\n| Step 5 | RAG 평가·고도화 | RAGAS, Self-RAG, CRAG, GraphRAG, Agentic RAG |\n| Step 6 | 파인튜닝 | LoRA, QLoRA, DPO, RAG vs 파인튜닝 |\n| Step 7 | 에이전트·배포 | ReAct, 툴 사용, MCP, 모니터링 |\n\n---\n\n## 1. 한눈에 정리\n\n| 구분 | 한 줄 정리 |\n|---|---|\n| LLM | 다음 토큰을 반복 예측해서 문장을 생성하는 대규모 언어 모델이다. |\n| RAG | 질문과 관련된 문서를 먼저 검색한 후, 그 문서를 근거로 답변을 생성하는 방식이다. |\n| 파인튜닝 | 사전학습 모델을 내 데이터로 추가 학습해서 행동과 출력 형식을 바꾸는 방식이다. |\n| 에이전트 | LLM이 스스로 계획을 세우고 도구를 호출하며 여러 단계 작업을 수행하는 구조이다. |\n\n### 직접 해 보기 — \"다음 토큰을 반복 예측\"이 뭔지\n\n진짜 LLM은 수십억 개의 숫자로 확률을 계산하지만, 원리는 \"지금까지의 글을 보고 다음 조각을 하나 고르고, 그걸 붙여서 또 고르기\"예요. 아주 작은 확률표로 흉내 내 봅니다."
+      },
+      {
+        "id": "LLM_0_OVERVIEW_cell_1",
+        "type": "code",
+        "content": "# 앞 단어 → (다음 단어, 확률) 표. 진짜 LLM은 이 표를 신경망이 매번 계산해요.\nnext_token = {\n    \"<시작>\": [(\"오늘\", 0.6), (\"내일\", 0.4)],\n    \"오늘\": [(\"날씨가\", 0.7), (\"기분이\", 0.3)],\n    \"내일\": [(\"날씨가\", 0.8), (\"시험이\", 0.2)],\n    \"날씨가\": [(\"좋다\", 0.6), (\"흐리다\", 0.4)],\n    \"기분이\": [(\"좋다\", 0.9), (\"나쁘다\", 0.1)],\n    \"시험이\": [(\"있다\", 1.0)],\n}\n\ntoken = \"<시작>\"\nsentence = []\nwhile token in next_token:\n    candidates = next_token[token]\n    token, prob = max(candidates, key=lambda c: c[1])   # 가장 확률 높은 것 (greedy)\n    sentence.append(token)\n    print(f\"후보 {candidates} → '{token}' 선택\")\nprint(\"생성된 문장:\", \" \".join(sentence))\n"
+      },
+      {
+        "id": "LLM_0_OVERVIEW_cell_2",
+        "type": "markdown",
+        "content": "---\n\n## 2. 언제 무엇을 쓰는가\n\n```txt\n최신 정보 · 사내 문서 기반 답변이 필요하다\n→ RAG\n\n말투 · 출력 형식 · 특정 분류 작업을 학습시켜야 한다\n→ 파인튜닝\n\n여러 단계 작업 · 외부 도구 호출이 필요하다\n→ 에이전트\n\n세 가지를 함께 쓰는 경우도 많다\n→ 에이전트가 RAG를 도구로 호출 + 파인튜닝된 모델이 답변\n```"
+      }
+    ]
+  },
+  {
+    "id": "LLM_1_RAG_BUILD",
+    "filename": "llm-01-rag-build.md",
+    "title": "LLM·RAG 1. RAG 구축 방법 정리 (실무 관점)",
+    "category": "llm",
+    "cells": [
+      {
+        "id": "LLM_1_RAG_BUILD_cell_0",
+        "type": "markdown",
+        "content": "# LLM·RAG 1. RAG 구축 방법 정리 (실무 관점)\n\n## 1. RAG란?\n\nRAG는 Retrieval-Augmented Generation의 약자이고, 한국어로는 **검색 증강 생성**이라고 한다. LLM이 답변하기 전에 외부 문서나 DB에서 관련 정보를 먼저 찾고, 찾은 정보를 근거로 답변을 생성하는 방식이다. 2020년 Meta(당시 Facebook AI)가 발표한 논문 **「Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks」**에서 처음 제안되었다.\n\nRAG가 필요한 이유는 다음과 같다.\n\n- LLM은 학습 시점 이후의 정보를 모른다.\n- LLM은 사내 문서나 개인 자료를 학습하지 않았다.\n- LLM은 모르는 내용도 그럴듯하게 만들어낼 수 있다. (환각)\n- 모델을 다시 학습시키는 것은 비용이 크다.\n\nRAG는 모델을 바꾸지 않고 **문서만 바꿔서** 이 문제를 해결한다.\n\n---\n\n## 2. RAG 전체 구조\n\n```txt\n[인덱싱 단계] 미리 한 번 준비\n문서 수집 → 문서 파싱(텍스트 추출) → 청킹(작은 조각으로 분할) → 임베딩 생성 → 벡터 DB 저장\n\n[검색·생성 단계] 질문이 들어올 때마다\n사용자 질문 → (선택) 질문 변환 → 질문 임베딩 → 벡터 DB 검색 (+ 키워드 검색)\n→ 리랭킹(순서 재정렬) → 상위 문서 + 질문을 프롬프트로 구성 → LLM 답변 생성 (출처 포함)\n```\n\n---\n\n## 3. 문서 수집과 파싱\n\nRAG의 답변 품질은 **문서 품질을 넘을 수 없다.** 수집 대상은 PDF, Word / 한글(HWP) 문서, 웹페이지, Notion 페이지, FAQ, 상담 기록, DB 테이블 등이다. 수집할 때 문서 제목 · 출처(URL, 파일명) · 작성일/수정일 · 카테고리 · 접근 권한을 함께 저장하는 것이 좋다. 이 정보를 **메타데이터**라고 하며, 나중에 필터 검색과 출처 표시에 사용한다.\n\n**파싱**은 문서에서 텍스트와 구조를 뽑아내는 과정이다. 자주 생기는 문제는 다음과 같다.\n\n- 표가 깨져서 텍스트가 뒤섞임\n- 머리글·바닥글·페이지 번호가 본문에 섞임\n- 스캔 PDF는 텍스트가 없음 (OCR 필요)\n- 2단 편집 문서의 읽는 순서가 틀어짐\n\n```txt\nPyMuPDF / pdfplumber → 일반 PDF\nUnstructured → 다양한 포맷 통합\nDocling → 표·레이아웃이 복잡한 문서\nOCR(Tesseract, PaddleOCR) → 스캔 문서\n```\n\n> 파싱 결과를 눈으로 직접 확인하는 것이 RAG 품질 개선의 첫 번째 단계이다.\n\n---\n\n## 4. 청킹(Chunking)\n\n청킹은 긴 문서를 검색하기 좋은 크기의 조각으로 나누는 과정이다. 청크가 너무 크면 관련 없는 내용이 섞이고(검색 정확도 ↓, 토큰 낭비), 너무 작으면 문맥이 끊긴다(\"그것은\", \"위 내용은\" 같은 문장이 의미를 잃음).\n\n| 방식 | 설명 | 장점 | 단점 |\n|---|---|---|---|\n| 고정 길이 | N자/N토큰마다 자름 | 구현이 쉬움 | 문장 중간이 잘릴 수 있음 |\n| 재귀적 분할 | 문단 → 문장 → 단어 순으로 나눔 | 자연스러운 경계, 기본값으로 추천 | 문서 구조를 완전히 반영하진 못함 |\n| 문서 구조 기반 | 제목(#, ##) 단위로 나눔 | 의미 단위가 명확 | 섹션 길이가 제각각 |\n| 의미 기반 | 임베딩 유사도가 끊기는 곳에서 나눔 | 주제별로 깔끔하게 분리 | 계산 비용 ↑ |\n| 부모-자식(Parent-Child) | 작은 청크로 검색, 큰 청크를 LLM에 전달 | 검색 정확도 + 문맥 둘 다 확보 | 구현이 복잡 |\n\n### 오버랩(Overlap)\n\n청크끼리 일부 내용을 겹치게 만들어 경계에서 문맥이 끊기는 문제를 줄인다. 시작값으로는 `chunk_size` 500~1,000자(또는 300~800토큰), `chunk_overlap`은 chunk_size의 10~20%를 많이 쓴다. 단, 정답은 없으므로 평가 데이터로 직접 비교해봐야 한다.\n\n### 직접 해 보기 — 고정 길이 청킹 + 오버랩"
+      },
+      {
+        "id": "LLM_1_RAG_BUILD_cell_1",
+        "type": "code",
+        "content": "text = (\"환불은 구매 후 7일 이내에 가능하다. 단, 사용한 상품은 환불이 불가하다. \"\n        \"배송은 결제 후 2~3일이 소요된다. 제주·도서 지역은 하루가 더 걸린다. \"\n        \"회원 등급은 누적 구매 금액으로 결정된다.\")\n\ndef chunk(text, size, overlap):\n    step = size - overlap\n    return [text[i:i + size] for i in range(0, max(len(text) - overlap, 1), step)]\n\nfor size, overlap in ((40, 0), (40, 8)):\n    print(f\"chunk_size={size}, overlap={overlap}\")\n    for i, c in enumerate(chunk(text, size, overlap)):\n        print(f\"  [{i}] {c}\")\n    print()\n"
+      },
+      {
+        "id": "LLM_1_RAG_BUILD_cell_2",
+        "type": "markdown",
+        "content": "### 문맥 보강 청킹\n\n청크만 따로 떼어내면 어떤 문서의 어느 부분인지 알 수 없다. 그래서 청크 앞에 문서 제목이나 요약을 붙여서 임베딩한다. 예: \"환불은 7일 이내에 가능하다.\" → \"[쇼핑몰 이용약관 > 제5조 환불 규정] 환불은 7일 이내에 가능하다.\" Anthropic은 이 방식을 **Contextual Retrieval**이라는 이름으로 소개했다.\n\n---\n\n## 5. 임베딩\n\n임베딩은 텍스트를 의미를 담은 숫자 벡터로 바꾸는 과정이다. \"비밀번호를 변경하고 싶다\"와 \"계정 암호 바꾸는 법\"은 단어가 달라도 벡터가 가깝다 = 의미가 비슷하다.\n\n임베딩 모델을 고를 때는 한국어 성능(다국어 모델인지), 최대 입력 토큰 수, 벡터 차원(클수록 저장 공간 ↑), API/로컬 실행, 비용을 확인한다.\n\n| 모델 | 형태 | 특징 |\n|---|---|---|\n| BGE-M3 | 오픈소스 | 다국어, dense·sparse 동시 지원, 한국어 RAG에서 많이 사용 |\n| multilingual-E5 | 오픈소스 | 다국어, 가볍고 무난함 |\n| Sentence-BERT 계열 | 오픈소스 | 실습용으로 가장 쉽게 시작 |\n| OpenAI text-embedding-3 | API | 사용이 간편함 |\n| Gemini Embedding | API | 다국어 성능이 좋음 |\n\n> 중요: 문서를 임베딩한 모델과 질문을 임베딩하는 모델은 반드시 같아야 한다.\n\n---\n\n## 6. 벡터 데이터베이스\n\n| 이름 | 형태 | 추천 상황 |\n|---|---|---|\n| FAISS | 라이브러리 | 로컬 실습, 빠른 프로토타입 |\n| Chroma | 경량 DB | 실습·개인 프로젝트 |\n| pgvector | PostgreSQL 확장 | 이미 PostgreSQL을 쓰는 서비스 (Supabase 포함) |\n| Pinecone | 클라우드 관리형 | 인프라 관리 없이 배포 |\n| Milvus / Qdrant / Weaviate | 전용 벡터 DB | 대용량·필터 검색이 많은 서비스 |\n\n유사도는 **코사인 유사도**(가장 많이 사용, 방향이 비슷한가), 내적(정규화된 벡터면 코사인과 같음), 유클리드 거리(가까울수록 유사)로 계산한다. 대규모 데이터에서는 모든 벡터를 비교하지 않고 HNSW 같은 근사 최근접 이웃(ANN) 알고리즘을 사용한다.\n\n### 직접 해 보기 — 코사인 유사도로 검색\n\n진짜 임베딩은 수백~수천 차원이지만, 원리를 보려고 3차원 \"가짜 임베딩\"을 써요."
+      },
+      {
+        "id": "LLM_1_RAG_BUILD_cell_3",
+        "type": "code",
+        "content": "import math\n\ndef cosine(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))\n\n# (환불, 배송, 회원) 정도를 담은 가짜 임베딩\ndocs = {\n    \"환불은 구매 후 7일 이내에 가능하다.\": [0.9, 0.1, 0.0],\n    \"배송은 결제 후 2~3일이 소요된다.\": [0.1, 0.9, 0.1],\n    \"회원 등급은 누적 구매 금액으로 결정된다.\": [0.1, 0.0, 0.9],\n}\nquestion = \"반품하고 돈 돌려받으려면?\"\nq_vec = [0.8, 0.2, 0.1]\n\nfor doc, vec in sorted(docs.items(), key=lambda kv: -cosine(q_vec, kv[1])):\n    print(f\"{cosine(q_vec, vec):.3f}  {doc}\")\n"
+      },
+      {
+        "id": "LLM_1_RAG_BUILD_cell_4",
+        "type": "markdown",
+        "content": "---\n\n## 7. 검색 전략\n\n- **Dense 검색 (의미 검색)**: 임베딩 벡터의 유사도로 검색. \"차를 사고 싶다\" → \"자동차 구매 방법\"처럼 단어가 달라도 찾는다. 단점은 고유명사, 제품 코드, 숫자에 약하다는 것.\n- **Sparse 검색 (키워드 검색)**: BM25(TF-IDF를 개선한 방식) 같은 키워드 기반 검색. \"에러코드 E-4021\"이 정확히 들어간 문서를 찾는다. 단점은 표현이 다르면 찾지 못한다는 것.\n- **하이브리드 검색**: Dense 상위 20개 + BM25 상위 20개를 **RRF(Reciprocal Rank Fusion)**로 순위를 합친다. 실무에서 가장 많이 쓰는 기본 전략이다.\n\n### 직접 해 보기 — RRF로 두 검색 결과 합치기\n\nRRF 점수는 각 검색 결과에서의 순위로만 계산해요: 문서마다 `1 / (k + 순위)`를 더합니다(보통 k=60)."
+      },
+      {
+        "id": "LLM_1_RAG_BUILD_cell_5",
+        "type": "code",
+        "content": "dense = [\"환불 규정\", \"반품 절차\", \"배송 안내\", \"회원 등급\"]   # 의미 검색 순위\nbm25 = [\"에러코드 E-4021\", \"환불 규정\", \"결제 오류\", \"반품 절차\"]  # 키워드 검색 순위\n\nk = 60\nscores = {}\nfor ranking in (dense, bm25):\n    for rank, doc in enumerate(ranking, start=1):\n        scores[doc] = scores.get(doc, 0) + 1 / (k + rank)\n\nfor doc, s in sorted(scores.items(), key=lambda kv: -kv[1]):\n    print(f\"{s:.4f}  {doc}\")\nprint(\"→ 두 검색에서 모두 위쪽에 나온 문서가 맨 위로 올라와요.\")\n"
+      },
+      {
+        "id": "LLM_1_RAG_BUILD_cell_6",
+        "type": "markdown",
+        "content": "### 리랭킹(Reranking)\n\n검색된 후보 문서 20~50개를 Cross-Encoder 리랭커(질문과 문서를 함께 입력)로 다시 정렬해 상위 3~5개만 LLM에 전달한다.\n\n| 구분 | Bi-Encoder (임베딩 검색) | Cross-Encoder (리랭커) |\n|---|---|---|\n| 입력 | 질문과 문서를 따로 임베딩 | 질문 + 문서를 함께 입력 |\n| 속도 | 매우 빠름 | 느림 |\n| 정확도 | 중간 | 높음 |\n| 역할 | 1차 후보 추리기 | 2차 정밀 정렬 |\n\n대표적인 리랭커는 bge-reranker, Cohere Rerank 등이 있다.\n\n---\n\n## 8. 질문 변환(Query Transformation)\n\n| 방법 | 설명 | 예시 |\n|---|---|---|\n| 질문 재작성 | 대화 맥락을 반영해 독립적인 질문으로 바꿈 | \"그거 환불돼?\" → \"오프라인 티켓 환불 규정\" |\n| Multi-Query | 하나의 질문을 여러 표현으로 바꿔 각각 검색 | 환불 규정 / 취소 수수료 / 반품 기간 |\n| HyDE | LLM이 가상 답변을 먼저 쓰고, 그 답변으로 검색 | 질문보다 답변이 문서와 더 비슷하다는 아이디어 |\n| 질문 분해 | 복합 질문을 하위 질문으로 나눔 | \"A와 B 비교\" → A 검색 + B 검색 |\n\n---\n\n## 9. 프롬프트 구성\n\n```txt\n당신은 아래 [참고 문서]만을 근거로 답변하는 상담 도우미이다.\n\n규칙:\n1. 문서에 없는 내용은 \"문서에서 확인할 수 없습니다\"라고 답한다.\n2. 답변 끝에 사용한 문서 번호를 [1], [2]처럼 표시한다.\n3. 추측하지 않는다.\n\n[참고 문서]\n[1] (출처: 이용약관 5조) 환불은 7일 이내에 가능하다...\n[2] (출처: FAQ) ...\n\n[질문]\n환불은 언제까지 가능한가요?\n```\n\n- 문서를 너무 많이 넣으면 중간에 있는 내용을 놓치는 경향이 있다. (**Lost in the Middle**)\n- 가장 중요한 문서는 앞쪽이나 뒤쪽에 배치하는 것이 좋다.\n- 출처를 함께 넣어야 답변에서 근거를 표시할 수 있다.\n- Temperature는 낮게(0~0.3) 설정한다.\n\n---\n\n## 10. RAG 평가\n\nRAG는 검색과 생성을 **따로** 평가해야 문제가 어디서 생겼는지 알 수 있다. 답변이 틀렸을 때 정답 문서가 검색되지 않았다면 검색 문제(청킹·임베딩·검색 전략 점검), 검색됐는데도 틀렸다면 생성 문제(프롬프트·모델 점검)다.\n\n| 검색 지표 | 의미 |\n|---|---|\n| Hit Rate@k | 상위 k개 안에 정답 문서가 있는 비율 |\n| Recall@k | 정답 문서 중 상위 k개에 들어온 비율 |\n| MRR | 정답 문서가 몇 번째에 나왔는지 (앞일수록 좋음) |\n| nDCG | 순위와 관련도를 함께 고려한 점수 |\n\n| 생성 지표 (RAGAS) | 의미 |\n|---|---|\n| Faithfulness | 답변이 검색 문서에 근거하는가 (환각 여부) |\n| Answer Relevancy | 답변이 질문과 관련 있는가 |\n| Context Precision | 검색된 문서 중 쓸모 있는 문서의 비율 |\n| Context Recall | 답변에 필요한 정보를 모두 검색했는가 |\n\n평가 데이터셋은 \"질문 / 정답 / 정답 근거 문서\"로 최소 30~50개부터 시작하고, 실제 사용자 질문 + 어려운 질문 + 문서에 없는 질문을 섞는다.\n\n### 직접 해 보기 — Hit Rate@k와 MRR"
+      },
+      {
+        "id": "LLM_1_RAG_BUILD_cell_7",
+        "type": "code",
+        "content": "# 질문마다 검색 결과(순서대로)와 정답 문서\nresults = [\n    ([\"d3\", \"d1\", \"d7\"], \"d1\"),\n    ([\"d2\", \"d5\", \"d9\"], \"d2\"),\n    ([\"d4\", \"d8\", \"d6\"], \"d0\"),   # 정답을 못 찾음\n    ([\"d6\", \"d3\", \"d5\"], \"d5\"),\n]\nk = 3\nhits = sum(answer in top[:k] for top, answer in results)\nmrr = sum(1 / (top.index(answer) + 1) if answer in top else 0 for top, answer in results) / len(results)\nprint(f\"Hit Rate@{k} = {hits}/{len(results)} = {hits / len(results):.2f}\")\nprint(f\"MRR = {mrr:.3f}  (정답이 1등이면 1, 2등이면 1/2, 3등이면 1/3을 평균)\")\n"
+      },
+      {
+        "id": "LLM_1_RAG_BUILD_cell_8",
+        "type": "markdown",
+        "content": "---\n\n## 11. 고급 RAG 기법\n\n| 기법 | 핵심 아이디어 | 언제 쓰는가 |\n|---|---|---|\n| Self-RAG | 모델이 검색이 필요한지, 답변이 근거에 맞는지 스스로 판단 | 검색 필요 여부가 질문마다 다를 때 |\n| CRAG | 검색 결과가 별로면 웹 검색 등으로 보완 | 내부 문서가 부족할 때 |\n| RAPTOR | 청크를 요약하며 트리 구조로 쌓음 | \"전체 내용 요약\" 같은 넓은 질문 |\n| GraphRAG | 문서에서 개체와 관계를 뽑아 지식 그래프 구성 | 인물·조직 관계가 중요한 도메인 |\n| Agentic RAG | 에이전트가 검색 도구를 여러 번 호출하며 답을 찾음 | 여러 단계 추론이 필요한 질문 |\n\n> 고급 기법은 기본 RAG(하이브리드 검색 + 리랭커)를 평가한 뒤, 부족한 부분이 확인될 때 추가하는 것이 좋다.\n\n---\n\n## 12. 자주 생기는 문제와 해결 방법\n\n| 증상 | 원인 | 해결 방법 |\n|---|---|---|\n| 엉뚱한 문서가 검색됨 | 청크가 너무 큼, 임베딩 모델이 한국어에 약함 | 청크 크기 조정, 다국어 임베딩 모델 사용 |\n| 고유명사·코드를 못 찾음 | Dense 검색만 사용 | BM25 추가 (하이브리드) |\n| 문서에 있는데 답을 못함 | 정답 문서가 순위가 낮음 | 리랭커 추가, top-k 늘리기 |\n| 문서에 없는 내용을 지어냄 | 프롬프트 제약 부족 | \"모르면 모른다고 답하라\" 규칙, 출처 표시 강제 |\n| 표 내용 질문에 약함 | 파싱에서 표가 깨짐 | 표 전용 파서, 표를 마크다운으로 변환 |\n| 오래된 정보로 답함 | 예전 문서가 남아 있음 | 메타데이터(날짜) 필터, 문서 버전 관리 |\n| 답변이 너무 느림 | 청크를 너무 많이 넣음 | top-k 줄이기, 리랭킹 후 상위만 전달 |\n\n---\n\n## 13. RAG vs 파인튜닝 vs 롱 컨텍스트\n\n| 구분 | RAG | 파인튜닝 | 롱 컨텍스트 (문서 통째로 입력) |\n|---|---|---|---|\n| 지식 추가 | 적합 | 부적합 (환각 위험) | 적합 (문서가 적을 때) |\n| 말투·형식 변경 | 약함 | 적합 | 약함 |\n| 문서 갱신 | 문서만 교체 | 재학습 필요 | 매번 다시 입력 |\n| 비용 | 중간 | 초기 비용 큼 | 토큰 비용 큼 |\n| 출처 표시 | 쉬움 | 어려움 | 가능 |\n| 추천 상황 | 문서가 많고 자주 바뀜 | 출력 형식·분류 작업 | 문서가 수십 페이지 이하 |\n\n---\n\n## 14. 간단한 실습 예시 (내 컴퓨터에서)\n\n```bash\npip install chromadb sentence-transformers anthropic\n```\n\n```python\nimport chromadb\nfrom sentence_transformers import SentenceTransformer\n\nembedder = SentenceTransformer(\"BAAI/bge-m3\")\nclient = chromadb.PersistentClient(path=\"./rag_db\")\ncollection = client.get_or_create_collection(name=\"docs\", metadata={\"hnsw:space\": \"cosine\"})\n\ndocs = [\n    \"환불은 구매 후 7일 이내에 가능하다.\",\n    \"배송은 결제 후 2~3일이 소요된다.\",\n    \"회원 등급은 누적 구매 금액으로 결정된다.\",\n]\ncollection.add(\n    ids=[f\"doc_{i}\" for i in range(len(docs))],\n    documents=docs,\n    embeddings=embedder.encode(docs).tolist(),\n    metadatas=[{\"source\": \"FAQ\"} for _ in docs],\n)\n```\n\n```python\nimport anthropic\n\nquestion = \"환불 기간이 어떻게 되나요?\"\nresults = collection.query(query_embeddings=embedder.encode([question]).tolist(), n_results=2)\ncontext = \"\\n\".join(f\"[{i+1}] {doc}\" for i, doc in enumerate(results[\"documents\"][0]))\n\nllm = anthropic.Anthropic()\nresponse = llm.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=500,\n    system=\"참고 문서만 근거로 답하고, 없으면 모른다고 답한다. 사용한 문서 번호를 표시한다.\",\n    messages=[{\"role\": \"user\", \"content\": f\"[참고 문서]\\n{context}\\n\\n[질문]\\n{question}\"}],\n)\nprint(response.content[0].text)   # 예: 환불은 구매 후 7일 이내에 가능합니다. [1]\n```\n\n---\n\n## 15. 프로젝트 적용 예시 — K-POP 세계관 안내 AI 챗봇\n\n```txt\n세계관 문서 (캐릭터 설정, 스토리, 공연 정보)\n→ 문서 구조 기반 청킹 (캐릭터별 / 에피소드별)\n→ 임베딩 → pgvector 저장 (메타데이터: 캐릭터명, 에피소드)\n→ 사용자 질문 → 하이브리드 검색 → 리랭킹\n→ Claude API (캐릭터 말투 시스템 프롬프트)\n→ 세계관에 맞는 답변 + 근거 에피소드 표시\n```\n\n- 캐릭터 말투는 프롬프트(또는 파인튜닝)로, 세계관 사실은 RAG로 처리한다.\n- 캐릭터명은 고유명사이므로 BM25를 꼭 함께 사용한다.\n- 세계관에 없는 설정을 지어내지 않도록 Faithfulness를 중점적으로 평가한다.\n\n---\n\n## 16. 전체 핵심 정리\n\n- RAG는 관련 문서를 먼저 검색하고, 그 문서를 근거로 답변을 생성하는 방식이다.\n- RAG는 인덱싱 단계와 검색·생성 단계로 나뉜다.\n- 답변 품질은 문서 품질과 파싱 품질을 넘을 수 없다.\n- 청킹은 재귀적 분할 + 10~20% 오버랩으로 시작하고 평가로 조정한다.\n- 문서와 질문은 반드시 같은 임베딩 모델로 변환한다. 한국어 RAG에는 다국어 임베딩 모델(BGE-M3 등)을 사용한다.\n- 실무 기본 전략은 하이브리드 검색(Dense + BM25) + 리랭커이다.\n- 질문 변환(재작성, Multi-Query, HyDE)으로 검색 정확도를 높일 수 있다.\n- 프롬프트에는 출처 표시와 \"모르면 모른다고 답하기\" 규칙을 넣는다.\n- 평가는 검색(Recall@k, MRR)과 생성(Faithfulness, Relevancy)을 따로 한다.\n- 고급 기법(Self-RAG, CRAG, GraphRAG, Agentic RAG)은 기본 RAG 평가 후 추가한다.\n- 지식은 RAG로, 말투와 형식은 파인튜닝으로 처리한다.\n\n> 한 문장 요약: RAG는 잘 자른 문서를 잘 찾아서 LLM에게 근거로 주는 기술이며, 품질은 모델보다 파싱·청킹·검색·평가에서 결정된다."
+      }
+    ]
+  },
+  {
+    "id": "LLM_2_STUDY",
+    "filename": "llm-02-study.md",
+    "title": "LLM·RAG 2. LLM · RAG 공부하는 법",
+    "category": "llm",
+    "cells": [
+      {
+        "id": "LLM_2_STUDY_cell_0",
+        "type": "markdown",
+        "content": "# LLM·RAG 2. LLM · RAG 공부하는 법\n\n## 1. 공부 전 알아두기\n\nLLM 분야는 변화가 매우 빠르다. 따라서 두 가지를 나눠서 공부하는 것이 좋다.\n\n```txt\n잘 안 변하는 것 (깊게 공부)\n→ 트랜스포머 구조 / 임베딩과 유사도 / 검색 원리 (BM25, 벡터 검색) / 평가 방법 / 프롬프트 설계 원칙\n\n빨리 변하는 것 (필요할 때 찾아보기)\n→ 최신 모델 이름과 순위 / 프레임워크 API 사용법 / 가격과 벤치마크 점수\n```\n\n> 원리는 외우고, 도구는 검색한다.\n\n---\n\n## 2. 단계별 학습 로드맵\n\n### Step 1. 기초 다지기\n\n- 파이썬 (함수, 클래스, 패키지 설치, 가상환경)\n- 벡터와 행렬, 내적, 코사인 유사도\n- 딥러닝 기본 (손실 함수, 경사하강법, 과적합) — 이 가이드의 「머신러닝」 탭 5·6장과 이어져요\n- 토큰화와 임베딩\n- API 호출과 JSON\n\n확인 질문: 두 문장의 코사인 유사도를 직접 계산할 수 있는가? 토큰과 단어의 차이를 설명할 수 있는가?\n\n### 직접 해 보기 — 내적과 코사인 유사도"
+      },
+      {
+        "id": "LLM_2_STUDY_cell_1",
+        "type": "code",
+        "content": "import math\n\na = [1, 2, 3]\nb = [2, 4, 6]      # a와 방향이 같고 길이만 2배\nc = [3, -1, 0]     # a와 거의 직각\n\ndef dot(u, v):\n    return sum(x * y for x, y in zip(u, v))\n\ndef norm(u):\n    return math.sqrt(dot(u, u))\n\nfor name, v in ((\"b\", b), (\"c\", c)):\n    print(f\"a·{name} = {dot(a, v):3}   코사인 유사도 = {dot(a, v) / (norm(a) * norm(v)):.3f}\")\nprint(\"→ 코사인은 길이가 아니라 '방향'이 같은지를 봐요.\")\n"
+      },
+      {
+        "id": "LLM_2_STUDY_cell_2",
+        "type": "markdown",
+        "content": "### Step 2. 트랜스포머 이해\n\n```txt\n셀프 어텐션 → Q·K·V → 멀티 헤드 → 인코더/디코더 → BERT(이해) vs GPT(생성)\n```\n\n확인 질문: GPT가 문장을 생성하는 과정을 토큰 단위로 설명할 수 있는가? 임베딩 모델이 주로 인코더 구조인 이유를 설명할 수 있는가?\n\n### Step 3. LLM 활용\n\n모델을 만드는 것보다 **잘 쓰는 것**을 먼저 익힌다.\n\n- 프롬프트 엔지니어링 (역할, 예시, 출력 형식 지정)\n- 시스템 프롬프트와 사용자 프롬프트의 차이\n- Temperature, max_tokens 파라미터\n- 구조화 출력 (JSON), 함수 호출(Tool Use), 스트리밍\n- 토큰 비용 계산\n\n```txt\n실습\n1. Claude / OpenAI / Gemini API로 같은 질문 비교하기\n2. 리뷰 감성 분류를 프롬프트만으로 해보기\n3. JSON 형식으로 일정 정보 추출하기\n4. 날씨 API를 함수 호출로 연결하기\n```\n\n### Step 4. RAG 구현\n\n「RAG 구축 방법 정리」(1장) 내용을 순서대로 직접 구현한다.\n\n```txt\n1. 프레임워크 없이 순수 파이썬으로 최소 RAG 만들기 (임베딩 → Chroma → 검색 → LLM)\n2. PDF 파싱 + 청킹 방식별 비교\n3. BM25 추가해서 하이브리드 검색\n4. 리랭커 추가\n5. LangChain 또는 LlamaIndex로 다시 만들기\n6. Streamlit / FastAPI로 화면 붙이기\n```\n\n> 프레임워크부터 쓰면 내부 동작을 모르게 된다. 한 번은 직접 만들어본다.\n\n### Step 5. RAG 평가와 고도화\n\n- 평가 데이터셋 만들기 (질문 / 정답 / 근거 문서)\n- Recall@k, MRR로 검색 평가 / RAGAS로 Faithfulness, Relevancy 평가\n- 청크 크기 · 임베딩 모델 · top-k 바꿔가며 비교 실험\n- Self-RAG, CRAG, GraphRAG 중 하나 적용해보기\n\n| 실험 | 청크 | 임베딩 | 검색 | Recall@5 | Faithfulness | 메모 |\n|---|---|---|---|---|---|---|\n| 1 | 500자 | MiniLM | Dense | | | 기준선 |\n| 2 | 500자 | BGE-M3 | Dense | | | 임베딩 변경 |\n| 3 | 500자 | BGE-M3 | Hybrid | | | BM25 추가 |\n| 4 | 500자 | BGE-M3 | Hybrid + Rerank | | | 리랭커 추가 |\n\n### Step 6. 파인튜닝\n\n- Full FT vs LoRA vs QLoRA\n- SFT(지도 미세조정) 데이터 형식, DPO(선호도 학습)\n- Hugging Face Transformers, PEFT, TRL\n- 파인튜닝 vs RAG 판단 기준\n\n### Step 7. 에이전트와 배포\n\n- ReAct (생각 → 행동 → 관찰 반복)\n- 툴 사용과 MCP(Model Context Protocol), 멀티 에이전트 구조\n- 로깅·모니터링 (어떤 문서가 검색됐는지 기록)\n- 비용·속도 최적화 (캐싱, 작은 모델 라우팅), Docker 배포\n\n---\n\n## 3. 논문 읽는 법\n\n```txt\n1회독 (10분)   → 제목, 초록, 그림, 결론만 읽기 → \"이 논문은 무엇을 해결했는가?\" 한 줄 정리\n2회독 (1시간)  → 방법(Method)과 실험 표 읽기 → 기존 방식과 무엇이 다른지 정리\n3회독 (필요할 때만) → 수식과 구현 세부 사항, 공개 코드 실행해보기\n```\n\n```txt\n논문명:\n연도 / 저자(기관):\n한 줄 요약:\n해결한 문제:\n핵심 아이디어:\n기존 방식과 차이:\n한계:\n내 프로젝트에 쓸 수 있는 점:\n```\n\n> 추천 논문 목록은 4장 「꼭 읽어야 할 논문 정리」에 있다.\n\n---\n\n## 4. 복습 방법\n\n- **정리 규칙**: 개념은 \"~이다\"로 한 문장 정의부터 쓴다 / 흐름은 ↓ 화살표 다이어그램으로 / 비교는 표로 / 예시는 직접 만든 문장으로 / 마지막에 핵심 정리와 한 문장 요약\n- **복습 주기**: 공부한 당일 한 문장 요약 → 1일 후 핵심 정리만 다시 읽기 → 1주 후 확인 질문에 보지 않고 답하기 → 1달 후 누군가에게 설명하듯 말로 해보기\n- **설명해보기 (파인만 기법)**: 모르는 사람에게 설명한다고 생각하고 적어본다. 막히는 부분이 모르는 부분이다.\n\n---\n\n## 5. 추천 학습 자료\n\n| 자료 | 내용 | 추천 단계 |\n|---|---|---|\n| [Hugging Face LLM Course](https://huggingface.co/learn) | 트랜스포머, 토크나이저, 파인튜닝 실습 | Step 2, 6 |\n| [The Illustrated Transformer (Jay Alammar)](https://jalammar.github.io/illustrated-transformer/) | 그림으로 보는 트랜스포머 | Step 2 |\n| [Andrej Karpathy - Neural Networks: Zero to Hero](https://karpathy.ai/zero-to-hero.html) | GPT를 처음부터 직접 구현 | Step 2 |\n| [Stanford CS224N](https://web.stanford.edu/class/cs224n/) | NLP 전반 강의 | Step 1~2 |\n| [Anthropic 문서 - Prompt Engineering](https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview) | 프롬프트 설계 원칙 | Step 3 |\n| [LangChain 문서](https://python.langchain.com/) | RAG·에이전트 프레임워크 | Step 4, 7 |\n| [LlamaIndex 문서](https://docs.llamaindex.ai/) | RAG 특화 프레임워크 | Step 4 |\n| [RAGAS 문서](https://docs.ragas.io/) | RAG 평가 | Step 5 |\n\n---\n\n## 6. 8주 학습 계획 예시\n\n| 주차 | 내용 | 결과물 |\n|---|---|---|\n| 1주 | 임베딩, 코사인 유사도, 트랜스포머 복습 | 문장 유사도 검색 코드 |\n| 2주 | LLM API, 프롬프트, 구조화 출력 | JSON 추출기 |\n| 3주 | 최소 RAG (순수 파이썬 + Chroma) | FAQ 챗봇 |\n| 4주 | 파싱·청킹·하이브리드 검색·리랭커 | PDF 기반 문서 Q&A |\n| 5주 | RAG 평가 (평가셋, RAGAS) | 실험 비교 표 |\n| 6주 | 고급 RAG (Self-RAG / GraphRAG 중 1개) | 개선 버전 |\n| 7주 | 함수 호출·에이전트·MCP | RAG를 도구로 쓰는 에이전트 |\n| 8주 | 배포 · 모니터링 · 포트폴리오 정리 | 배포된 서비스 + README |\n\n---\n\n## 최종 학습 순서\n\n```txt\n1. 파이썬과 벡터 기초        8. 파싱과 청킹\n2. 토큰화와 임베딩          9. 하이브리드 검색과 리랭킹\n3. 트랜스포머와 셀프 어텐션  10. RAG 평가\n4. BERT와 GPT              11. 고급 RAG\n5. LLM API와 프롬프트       12. 파인튜닝 (LoRA, QLoRA, DPO)\n6. 구조화 출력과 함수 호출   13. 에이전트와 MCP\n7. 최소 RAG 직접 구현       14. 배포와 모니터링\n```\n\n> 한 문장 정리: LLM과 RAG는 트랜스포머와 임베딩 원리를 먼저 이해한 뒤, 최소 RAG를 직접 만들고 평가하며 개선하는 순서로 공부하는 것이 좋다."
+      }
+    ]
+  },
+  {
+    "id": "LLM_3_MODELS",
+    "filename": "llm-03-models.md",
+    "title": "LLM·RAG 3. 모델별 특징 정리 (2026년 11월 기준)",
+    "category": "llm",
+    "cells": [
+      {
+        "id": "LLM_3_MODELS_cell_0",
+        "type": "markdown",
+        "content": "# LLM·RAG 3. 모델별 특징 정리 (2026년 11월 기준)\n\n> 모델 이름과 순위는 몇 달 단위로 바뀐다. 이 챕터는 2026년 11월 기준 정리이며, 실제 사용 전에는 각 회사의 공식 문서를 다시 확인해야 한다.\n\n---\n\n## 1. 모델을 나누는 기준\n\n```txt\n공개 방식 → 상용(API): Claude, GPT, Gemini / 오픈 웨이트: Llama, Qwen, DeepSeek, Gemma, EXAONE\n구조      → Dense: 모든 파라미터를 매번 사용 / MoE(Mixture of Experts): 일부 전문가만 활성화\n사고 방식 → 일반 모델: 바로 답변 / 추론(Reasoning) 모델: 답하기 전에 내부적으로 오래 생각\n크기 등급 → 대형(플래그십): 성능 최우선, 비쌈 / 중형: 균형 / 소형(Flash, Haiku, mini): 빠르고 저렴\n```\n\n### MoE 구조\n\n2026년 대부분의 대형 오픈 모델은 MoE 구조를 사용한다. 입력 토큰마다 라우터(Router)가 적합한 전문가 몇 개만 골라 계산하고, 선택된 전문가 출력만 합친다.\n\n```txt\nQwen 3.5-397B-A17B\n→ 전체 397B 파라미터 중 토큰당 17B만 활성화(Active)\n→ 지식은 큰 모델처럼, 계산은 작은 모델처럼\n```\n\n단, 추론 속도는 빠르지만 전체 파라미터를 메모리에 올려야 하므로 VRAM은 많이 필요하다.\n\n### 직접 해 보기 — MoE 이름 읽기"
+      },
+      {
+        "id": "LLM_3_MODELS_cell_1",
+        "type": "code",
+        "content": "import re\n\nfor name in [\"Qwen 3.5-397B-A17B\", \"K-EXAONE 236B-A23B\"]:\n    total, active = map(int, re.search(r\"(\\d+)B-A(\\d+)B\", name).groups())\n    print(f\"{name}: 전체 {total}B 중 {active}B 활성 → 토큰당 계산은 {active / total:.1%}만\")\n    # 16비트(2바이트)로 올리면 전체 파라미터만큼 메모리가 필요해요.\n    print(f\"   하지만 메모리에는 전부 올려야 함: 약 {total * 2}GB (16비트 기준)\")\n"
+      },
+      {
+        "id": "LLM_3_MODELS_cell_2",
+        "type": "markdown",
+        "content": "### 추론 모델\n\n| 구분 | 일반 모델 | 추론 모델 |\n|---|---|---|\n| 속도 | 빠름 | 느림 |\n| 비용 | 낮음 | 높음 (사고 토큰도 과금) |\n| 강점 | 요약, 번역, 단순 Q&A | 수학, 코딩, 복잡한 분석 |\n| RAG에서 | 대부분 충분 | 여러 문서를 종합해 판단해야 할 때 |\n\n요즘 상용 모델은 하나의 모델에서 사고 시간을 조절하는 방식이 많다.\n\n---\n\n## 2. 상용 모델\n\n### Anthropic Claude\n\n| 모델 | 등급 | 특징 |\n|---|---|---|\n| Claude Opus 5.5 | 대형 | 복잡한 추론, 긴 코딩 작업, 에이전트 |\n| Claude Sonnet 5.5 | 중형 | 성능과 속도·비용의 균형, 실무 기본값 |\n| Claude Haiku 5.5 | 소형 | 빠르고 저렴, 대량 처리·분류 |\n| Claude Fable | 최상위 | Opus보다 상위 등급 |\n\n- 코딩과 에이전트 작업(도구 사용, 긴 작업)에 강하다.\n- 긴 문서를 읽고 근거에 맞게 답하는 능력이 좋아 RAG에 자주 쓰인다.\n- MCP(Model Context Protocol)를 만든 회사로, 도구 연동 생태계가 넓다.\n- API 모델명 예시: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`\n\n### OpenAI GPT\n\n```txt\nGPT-5.5 (2026.04) → 코딩·컴퓨터 사용·리서치 강화\nGPT-5.6 (2026.07) → Sol / Terra / Luna 3단계 패밀리\nGPT-6 (2026.09) → 차세대 플래그십\nGPT-6.1 Terra (2026.10)\n```\n\n- 모델 교체 주기가 매우 빠르다. (몇 달마다 새 버전)\n- ChatGPT, Codex 등 제품 생태계가 크다.\n- 이미지 생성, 음성 등 멀티모달 라인업이 넓다.\n- 오픈 웨이트 모델 gpt-oss(20B / 120B)도 공개했다.\n\n### Google Gemini\n\n```txt\nGemini 3 Pro (2025.11) → Gemini 3.1 Pro (2026.02, 추론 강화)\n→ Gemini 3.5 Flash (2026.05) → 3.6 Flash (2026.07) → 3.7 Flash (2026.08)\n```\n\n- 텍스트·이미지·오디오·영상을 함께 처리하는 멀티모달이 강하다.\n- 컨텍스트 길이가 길다. (100만 토큰급)\n- Flash 계열이 가격 대비 성능이 좋아 대량 처리에 많이 쓴다.\n- NotebookLM, Google Workspace와 연동된다.\n\n---\n\n## 3. 오픈 웨이트 모델\n\n2026년에는 중국 연구소 모델이 오픈 모델 상위권의 다수를 차지한다.\n\n| 모델 계열 | 만든 곳 | 특징 |\n|---|---|---|\n| Qwen 3.5 / 3.6 | Alibaba | 크기별 라인업이 다양, 파라미터 대비 성능 우수, 라이선스가 관대함 |\n| DeepSeek V3.2 / V4 / R1 | DeepSeek | 추론(R1)과 범용(V 시리즈) 모두 강함, 저비용 학습으로 유명 |\n| Kimi K2.6 | Moonshot AI | 에이전트·코딩에 강한 대형 MoE |\n| GLM-5 / 5.1 | Zhipu AI | 코딩 성능이 높음 |\n| Llama 4 (Scout / Maverick) | Meta | 가장 넓은 생태계, Scout는 초장문 컨텍스트 지원 |\n| Gemma 4 | Google | 소형·로컬 실행에 적합 |\n| Mistral Large 3 / Small 4 | Mistral AI | 유럽 모델, 경량 모델 라인업 |\n| gpt-oss | OpenAI | OpenAI의 오픈 웨이트 추론 모델 |\n\n오픈 모델을 고를 때는 라이선스(상업적 사용 가능 여부), 필요한 VRAM(양자화 적용 시 얼마나 줄어드는지), 한국어 성능, Ollama·vLLM·llama.cpp 지원 여부를 확인한다.\n\n---\n\n## 4. 한국 모델\n\n| 모델 | 만든 곳 | 특징 |\n|---|---|---|\n| K-EXAONE | LG AI연구원 | 236B MoE(활성 23B), 256K 컨텍스트, 한국어 포함 6개 언어 |\n| K-EXAONE 2.0 | LG AI연구원 | 2026년 7월 공개, 750B 규모, 10개 언어 지원 |\n| EXAONE 4.5 | LG AI연구원 | 텍스트 + 이미지를 함께 이해하는 VLM |\n| Solar Open 100B | 업스테이지 | 한국어에 특화된 독자 파운데이션 모델 |\n| HyperCLOVA X | 네이버 | 한국어·한국 문화 지식, 네이버 서비스 연동 |\n\n한국 법·제도·문화 맥락이 중요한 서비스, 데이터를 해외 서버로 보내기 어려운 공공·금융 분야, 한국어 토큰 효율이 중요할 때 고려한다.\n\n---\n\n## 5. 임베딩 모델\n\n| 모델 | 형태 | 한국어 | 특징 |\n|---|---|---|---|\n| BGE-M3 | 오픈 | 좋음 | dense + sparse 동시 지원, 긴 입력 |\n| multilingual-E5 | 오픈 | 좋음 | 가볍고 무난함 |\n| paraphrase-multilingual-MiniLM | 오픈 | 보통 | 매우 가벼움, 실습용 |\n| OpenAI text-embedding-3 | API | 좋음 | 간편함 |\n| Gemini Embedding | API | 좋음 | 다국어 강함 |\n\n---\n\n## 6. 용도별 모델 선택\n\n| 상황 | 추천 방향 |\n|---|---|\n| RAG 챗봇 (일반) | 중형 상용 모델 (Sonnet급, Flash급) |\n| 복잡한 분석·긴 코딩 | 대형 모델 또는 추론 모드 |\n| 대량 분류·요약 | 소형 모델 (Haiku급, Flash-Lite급) |\n| 데이터 외부 전송 불가 | 오픈 웨이트 모델을 자체 서버에 배포 |\n| 파인튜닝 필요 | 오픈 웨이트 모델 + LoRA/QLoRA |\n| 이미지·영상 포함 | 멀티모달 모델 (Gemini, Claude, GPT, EXAONE 4.5) |\n| 로컬 PC 실습 | 소형 오픈 모델 (Gemma, Qwen 소형) + Ollama |\n\n실무에서는 질문 분류·라우팅은 소형, 일반 답변은 중형, 어려운 질문만 대형 모델로 나눠 쓰는 경우가 많다.\n\n---\n\n## 7. 모델 비교 시 주의할 점\n\n- 벤치마크 점수는 참고용이다. 내 데이터로 직접 테스트해야 한다.\n- 회사가 직접 발표한 수치는 유리한 항목 위주일 수 있다.\n- 가격은 입력 토큰과 출력 토큰 단가가 다르다. (출력이 더 비쌈)\n- 한국어는 영어보다 토큰이 많이 나오는 모델이 있다.\n- 모델은 일정 기간 후 종료(Deprecation)되므로 모델명을 코드에 하드코딩하지 말고 설정값으로 분리한다.\n\n비교에 참고할 수 있는 곳: LMArena(사용자 투표 기반 순위), Artificial Analysis(성능·속도·가격 비교), Hugging Face Open LLM Leaderboard(오픈 모델 비교)\n\n> 한 문장 요약: 모델 이름은 계속 바뀌므로 외우기보다, 상용/오픈·크기·추론 여부·비용 기준으로 분류하고 내 데이터로 테스트해서 고르는 것이 중요하다."
+      }
+    ]
+  },
+  {
+    "id": "LLM_4_PAPERS",
+    "filename": "llm-04-papers.md",
+    "title": "LLM·RAG 4. 꼭 읽어야 할 논문 정리",
+    "category": "llm",
+    "cells": [
+      {
+        "id": "LLM_4_PAPERS_cell_0",
+        "type": "markdown",
+        "content": "# LLM·RAG 4. 꼭 읽어야 할 논문 정리\n\n## 논문 읽는 순서\n\n```txt\n1. 기초 구조 → Transformer, BERT, GPT-3\n2. 학습 방식 → Scaling Laws, InstructGPT, LoRA\n3. RAG 기초 → RAG, DPR, Sentence-BERT\n4. RAG 심화 → HyDE, Self-RAG, CRAG, GraphRAG\n5. 추론·에이전트 → CoT, ReAct, DeepSeek-R1\n```\n\n> 처음에는 ⭐ 표시된 논문만 초록과 그림 위주로 읽는다. 읽는 법은 2장 「공부하는 법」의 3회독 방법을 참고하세요.\n\n---\n\n## 1. 트랜스포머와 언어 모델 기초\n\n| 논문 | 연도 | 핵심 내용 | 링크 |\n|---|---|---|---|\n| ⭐ Attention Is All You Need | 2017 | RNN 없이 어텐션만으로 만든 트랜스포머 제안 | [arXiv](https://arxiv.org/abs/1706.03762) |\n| ⭐ BERT | 2018 | 양방향 인코더 + Masked Language Modeling | [arXiv](https://arxiv.org/abs/1810.04805) |\n| ⭐ GPT-3: Language Models are Few-Shot Learners | 2020 | 모델을 크게 키우면 예시 몇 개만으로 새 작업 수행 (In-context Learning) | [arXiv](https://arxiv.org/abs/2005.14165) |\n| RoFormer (RoPE) | 2021 | 회전 위치 임베딩, 현재 대부분 LLM이 사용 | [arXiv](https://arxiv.org/abs/2104.09864) |\n| FlashAttention | 2022 | GPU 메모리 접근을 줄여 어텐션을 빠르게 계산 | [arXiv](https://arxiv.org/abs/2205.14135) |\n| LLaMA | 2023 | 공개 데이터만으로 학습한 오픈 모델, 오픈 생태계의 시작 | [arXiv](https://arxiv.org/abs/2302.13971) |\n| Mixtral of Experts | 2024 | 오픈 MoE 모델의 대표 사례 | [arXiv](https://arxiv.org/abs/2401.04088) |\n\n### 직접 해 보기 — 어텐션을 숫자로\n\n\"Attention Is All You Need\"의 핵심 계산은 질문(Q)과 각 단어의 키(K)를 내적하고, softmax로 비율을 만든 뒤 값(V)을 그 비율로 섞는 거예요."
+      },
+      {
+        "id": "LLM_4_PAPERS_cell_1",
+        "type": "code",
+        "content": "import math\n\ndef softmax(xs):\n    exps = [math.exp(x) for x in xs]\n    return [e / sum(exps) for e in exps]\n\nwords = [\"나는\", \"사과를\", \"먹었다\"]\nK = [[1.0, 0.0], [0.0, 1.0], [0.5, 0.5]]      # 각 단어의 키\nV = [[1.0, 0.0], [0.0, 2.0], [1.0, 1.0]]      # 각 단어의 값\nq = [0.2, 1.0]                                 # \"무엇을?\"을 묻는 질문 벡터\n\nd = len(q)\nscores = [sum(a * b for a, b in zip(q, k)) / math.sqrt(d) for k in K]\nweights = softmax(scores)\nfor w, word in zip(weights, words):\n    print(f\"{word:4} 주목도 {w:.2f}\")\nout = [sum(w * v[i] for w, v in zip(weights, V)) for i in range(2)]\nprint(\"섞인 결과 벡터:\", [round(x, 3) for x in out])\n"
+      },
+      {
+        "id": "LLM_4_PAPERS_cell_2",
+        "type": "markdown",
+        "content": "---\n\n## 2. 학습 방법과 정렬(Alignment)\n\n| 논문 | 연도 | 핵심 내용 | 링크 |\n|---|---|---|---|\n| Scaling Laws for Neural Language Models | 2020 | 모델 크기·데이터·연산량과 성능의 관계 | [arXiv](https://arxiv.org/abs/2001.08361) |\n| Chinchilla (Training Compute-Optimal LLMs) | 2022 | 같은 연산량이면 데이터를 더 많이 쓰는 것이 효율적 | [arXiv](https://arxiv.org/abs/2203.15556) |\n| ⭐ InstructGPT | 2022 | SFT + RLHF로 사람의 지시를 따르는 모델 학습 | [arXiv](https://arxiv.org/abs/2203.02155) |\n| Constitutional AI | 2022 | 원칙(헌법)을 기준으로 AI 피드백을 활용해 정렬 | [arXiv](https://arxiv.org/abs/2212.08073) |\n| DPO | 2023 | 보상 모델 없이 선호도 데이터로 직접 학습 | [arXiv](https://arxiv.org/abs/2305.18290) |\n\n---\n\n## 3. 효율적 파인튜닝\n\n| 논문 | 연도 | 핵심 내용 | 링크 |\n|---|---|---|---|\n| ⭐ LoRA | 2021 | 원래 가중치는 고정하고 작은 저랭크 행렬만 학습 | [arXiv](https://arxiv.org/abs/2106.09685) |\n| ⭐ QLoRA | 2023 | 4비트 양자화 + LoRA로 GPU 메모리 대폭 절감 | [arXiv](https://arxiv.org/abs/2305.14314) |\n\n```txt\n원래 가중치 W (고정, 학습 안 함)\n        +\n작은 행렬 A × B (이것만 학습)\n        ↓\n최종 가중치 = W + AB\n```\n\n### 직접 해 보기 — LoRA가 학습할 숫자를 얼마나 줄이나"
+      },
+      {
+        "id": "LLM_4_PAPERS_cell_3",
+        "type": "code",
+        "content": "d = 4096          # 큰 모델의 한 층 크기 (d × d 행렬)\nfor r in (8, 16, 64):\n    full = d * d              # W 전체를 학습할 때\n    lora = d * r + r * d      # A(d×r) + B(r×d)만 학습할 때\n    print(f\"rank {r:2}: 전체 {full:,}개 → LoRA {lora:,}개  ({lora / full:.2%})\")\n"
+      },
+      {
+        "id": "LLM_4_PAPERS_cell_4",
+        "type": "markdown",
+        "content": "---\n\n## 4. 검색과 임베딩\n\n| 논문 | 연도 | 핵심 내용 | 링크 |\n|---|---|---|---|\n| ⭐ Sentence-BERT | 2019 | 문장 임베딩을 빠르게 만드는 Siamese BERT | [arXiv](https://arxiv.org/abs/1908.10084) |\n| Passage Re-ranking with BERT | 2019 | BERT로 검색 결과 재정렬 (리랭커의 시작) | [arXiv](https://arxiv.org/abs/1901.04085) |\n| ⭐ DPR (Dense Passage Retrieval) | 2020 | 질문·문서를 벡터로 바꿔 검색하는 Dense 검색 | [arXiv](https://arxiv.org/abs/2004.04906) |\n| ColBERT | 2020 | 토큰 단위 벡터로 정밀하면서도 빠른 검색 | [arXiv](https://arxiv.org/abs/2004.12832) |\n\n---\n\n## 5. RAG\n\n| 논문 | 연도 | 핵심 내용 | 링크 |\n|---|---|---|---|\n| ⭐ Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks | 2020 | RAG라는 이름과 구조를 처음 제안 | [arXiv](https://arxiv.org/abs/2005.11401) |\n| HyDE | 2022 | 가상 답변을 먼저 생성해 그것으로 검색 | [arXiv](https://arxiv.org/abs/2212.10496) |\n| ⭐ Lost in the Middle | 2023 | 긴 컨텍스트의 중간 정보를 LLM이 잘 놓침 | [arXiv](https://arxiv.org/abs/2307.03172) |\n| RAGAS | 2023 | 정답 없이도 RAG를 자동 평가하는 프레임워크 | [arXiv](https://arxiv.org/abs/2309.15217) |\n| Self-RAG | 2023 | 검색 필요 여부와 답변 품질을 모델이 스스로 판단 | [arXiv](https://arxiv.org/abs/2310.11511) |\n| ⭐ RAG for LLMs: A Survey | 2023 | Naive → Advanced → Modular RAG 전체 정리 (입문용 추천) | [arXiv](https://arxiv.org/abs/2312.10997) |\n| CRAG (Corrective RAG) | 2024 | 검색 품질을 평가하고 나쁘면 웹 검색으로 보완 | [arXiv](https://arxiv.org/abs/2401.15884) |\n| RAPTOR | 2024 | 청크를 요약하며 트리로 쌓아 넓은 질문에 대응 | [arXiv](https://arxiv.org/abs/2401.18059) |\n| GraphRAG | 2024 | 지식 그래프 + 커뮤니티 요약으로 전체 문서 질문에 답변 | [arXiv](https://arxiv.org/abs/2404.16130) |\n\n```txt\nNaive RAG (2020)              → 검색 → 생성\nAdvanced RAG (2022~2023)      → 질문 변환(HyDE) + 리랭킹 + 평가(RAGAS)\nSelf-correcting RAG (2023~24) → 검색 결과를 스스로 검증 (Self-RAG, CRAG)\nStructured RAG (2024)         → 트리·그래프 구조 활용 (RAPTOR, GraphRAG)\nAgentic RAG (2025~)           → 에이전트가 검색을 도구로 여러 번 호출\n```\n\n---\n\n## 6. 추론과 에이전트\n\n| 논문 | 연도 | 핵심 내용 | 링크 |\n|---|---|---|---|\n| ⭐ Chain-of-Thought Prompting | 2022 | \"단계별로 생각\"하게 하면 추론 성능 향상 | [arXiv](https://arxiv.org/abs/2201.11903) |\n| ⭐ ReAct | 2022 | 생각(Reason) + 행동(Act)을 번갈아 수행, 에이전트의 기본 구조 | [arXiv](https://arxiv.org/abs/2210.03629) |\n| Toolformer | 2023 | LLM이 스스로 API 호출 시점을 학습 | [arXiv](https://arxiv.org/abs/2302.04761) |\n| DeepSeek-R1 | 2025 | 강화학습만으로 추론 능력을 키운 오픈 추론 모델 | [arXiv](https://arxiv.org/abs/2501.12948) |\n\n### 직접 해 보기 — ReAct 흉내 내기\n\n진짜 에이전트는 LLM이 \"Thought / Action\"을 생성하지만, 흐름을 보려고 생각을 미리 적어 둔 버전이에요. 도구를 부르고(Action), 결과(Observation)를 보고 다음 행동을 정하는 반복이 핵심이에요."
+      },
+      {
+        "id": "LLM_4_PAPERS_cell_5",
+        "type": "code",
+        "content": "from datetime import date\n\ndef search(query):\n    return {\"환불 규정\": \"환불은 구매 후 7일 이내 가능\"}.get(query, \"검색 결과 없음\")\n\ndef get_order(order_id):\n    return {\"A-123\": date(2026, 11, 8)}.get(order_id)\n\ntoday = date(2026, 11, 11)\nprint(\"Thought: 환불 규정을 찾아야 한다.\")\nprint(\"Action: search('환불 규정')\")\nprint(\"Observation:\", search(\"환불 규정\"))\nprint(\"Thought: 구매일을 확인해야 한다.\")\nbought = get_order(\"A-123\")\nprint(\"Action: get_order('A-123')\")\nprint(\"Observation: 구매일\", bought)\ndays = (today - bought).days\nprint(f\"Thought: {days}일 지났으므로 7일 이내다.\" if days <= 7 else f\"Thought: {days}일 지나서 기한이 끝났다.\")\nprint(\"Answer:\", \"환불 가능합니다.\" if days <= 7 else \"환불 기간이 지났습니다.\")\n"
+      },
+      {
+        "id": "LLM_4_PAPERS_cell_6",
+        "type": "markdown",
+        "content": "---\n\n## 7. 한국 모델 기술 보고서\n\n| 문서 | 연도 | 핵심 내용 | 링크 |\n|---|---|---|---|\n| K-EXAONE Technical Report | 2026 | 236B MoE, 긴 문맥 처리를 위한 구조, 한국어·다국어 평가 | [arXiv](https://arxiv.org/abs/2601.01739) |\n\n---\n\n## 8. 전체 핵심 정리\n\n- 모든 LLM의 출발점은 Attention Is All You Need(2017)이다.\n- BERT는 이해, GPT는 생성 중심으로 발전했다.\n- GPT-3는 모델을 크게 키우면 예시만으로 새 작업을 할 수 있음을 보여주었다.\n- InstructGPT는 RLHF로 사람의 지시를 따르는 모델을 만들었다.\n- LoRA와 QLoRA는 적은 자원으로 파인튜닝하는 방법이다.\n- DPR과 Sentence-BERT는 Dense 검색의 기반이다.\n- RAG(2020) 논문에서 검색 + 생성 구조가 처음 제안되었다.\n- Lost in the Middle은 문서 배치 순서가 중요하다는 것을 보여주었다.\n- Self-RAG, CRAG는 검색 결과를 스스로 검증하는 RAG이다. GraphRAG, RAPTOR는 구조를 활용해 넓은 질문에 답한다.\n- CoT와 ReAct는 추론과 에이전트의 기본 아이디어이다.\n- RAG 입문은 「RAG for LLMs: A Survey」부터 읽는 것이 좋다.\n\n> 한 문장 요약: 트랜스포머 → 대규모 사전학습 → 지시 학습 → 검색 증강 → 추론·에이전트 순서로 논문을 읽으면 LLM과 RAG의 발전 흐름이 한눈에 보인다."
+      }
+    ]
+  },
+  {
+    "id": "ML_0_OVERVIEW",
+    "filename": "ml-00-overview.md",
+    "title": "머신러닝 0. 공부 흐름 · 모델 비교 · 평가 지표 치트시트",
+    "category": "ml",
+    "cells": [
+      {
+        "id": "ML_0_OVERVIEW_cell_0",
+        "type": "markdown",
+        "content": "# 머신러닝 0. 공부 흐름 · 모델 비교 · 평가 지표 치트시트\n\n머신러닝 복습 탭의 지도예요. 먼저 이 챕터로 전체 흐름을 잡고, Ch1부터 순서대로 복습하세요. 각 챕터 끝에는 확인 퀴즈가 있고, 공식은 파이썬 코드로 직접 계산해 볼 수 있어요.\n\n---\n\n## 🗺️ 공부 흐름\n\n| 챕터 | 주제 | 핵심 키워드 |\n|---|---|---|\n| Ch1 | 머신러닝 개요 | 지도/비지도/강화, 분류 vs 회귀, 7과정 |\n| Ch2 | 일반화 · KNN | 과대/과소적합, k값, 거리 계산 |\n| Ch3 | 결정 트리 · 교차 검증 | 지니 지수, 가지치기, K-Fold |\n| Ch4 | 앙상블 · 그리드서치 | 보팅/배깅/부스팅, RF, XGBoost, GridSearchCV |\n| Ch5 | 선형 회귀 | ŷ=wx+b, MSE, 경사하강법, R², Lasso/Ridge |\n| Ch6 | 선형 분류 · 평가 지표 | 시그모이드, 교차 엔트로피, SVM, 혼동행렬, F1, AUC |\n\n---\n\n## 1. 모델 한눈에 비교\n\n| 모델 | 분류/회귀 | 핵심 아이디어 | 주요 하이퍼파라미터 | 과대적합 제어 |\n|---|---|---|---|---|\n| KNN | 둘 다 | 가까운 k개 이웃의 다수결/평균 | `n_neighbors`, `weights`, `metric` | k를 키움 |\n| 결정 트리 | 둘 다 | 불순도가 낮아지도록 질문 반복 | `max_depth`, `min_samples_leaf` 등 | 가지치기 |\n| 랜덤 포레스트 | 둘 다 | 여러 트리 병렬 학습 후 소프트 보팅 (배깅) | `n_estimators` | 트리 평균으로 일반화 |\n| AdaBoost / GBM / XGBoost | 둘 다 | 이전 오류에 가중치를 두며 순차 학습 (부스팅) | `n_estimators`, `learning_rate`, `max_depth` | 학습률↓, 얕은 트리, (XGB) 규제·Early Stopping |\n| 선형 회귀 | 회귀 | MSE를 최소화하는 직선 | (Lasso/Ridge) `alpha` | L1·L2 규제 |\n| 로지스틱 회귀 | 분류 | 시그모이드로 확률 출력 | `C` | 규제 |\n| SVM | 분류(SVC) | 마진을 최대화하는 초평면 | `kernel`, `C` | 마진 최대화 |\n\n---\n\n## 2. 평가 지표 치트시트\n\n| 문제 | 지표 | 기억할 점 |\n|---|---|---|\n| 회귀 | MSE · RMSE | 작을수록 좋음 |\n| 회귀 | R² | 1에 가까울수록 좋음, sklearn 회귀 `score()` 기본값 |\n| 분류 | 정확도 | 불균형 데이터에선 속을 수 있음 |\n| 분류 | 재현율 TP/(TP+FN) | 놓치면 큰일 (암, 사기) |\n| 분류 | 정밀도 TP/(TP+FP) | 잘못 잡으면 큰일 (스팸) |\n| 분류 | F1 | 정밀도·재현율의 조화평균 |\n| 분류 | AUC | 0~1, 1에 가까울수록 좋음 |\n\n> 이 탭의 예제 코드에서 sklearn 부분은 읽기용이에요. 대신 각 챕터의 「실행하기」 셀은 거리·지니 지수·경사하강법·정밀도처럼 모델 속 계산을 순수 파이썬으로 직접 해 봐요."
+      }
+    ]
+  },
+  {
+    "id": "ML_1_INTRO",
+    "filename": "ml-01-intro.md",
+    "title": "머신러닝 1. 머신러닝 개요",
+    "category": "ml",
+    "cells": [
+      {
+        "id": "ML_1_INTRO_cell_0",
+        "type": "markdown",
+        "content": "# 머신러닝 1. 머신러닝 개요\n\n> 🎯 학습 목표 — ① Machine Learning 개념을 이해할 수 있다. ② Machine Learning의 종류 및 과정을 알 수 있다.\n\n## 한눈에 보기\n\n- **인공지능 ⊃ 머신러닝 ⊃ 딥러닝** 순서로 포함 관계예요.\n- 머신러닝 = 사람이 일일이 프로그래밍하지 않아도 **데이터로 스스로 학습해 예측, 분류**하는 알고리즘\n- 종류는 **지도학습 · 비지도학습 · 강화학습** 세 가지\n- 머신러닝은 **7과정**으로 진행: 문제 정의 → 수집 → 전처리 → EDA → 모델 선택·튜닝 → 학습 → 평가\n\n---\n\n## 1. 인공지능의 역사\n\n| 시기 | 사건 |\n|---|---|\n| 1950 | 앨런 튜링 「기계도 생각할 수 있을까?」 → **튜링 테스트** 제안 |\n| 1956 | **인공지능 용어 등장** (AI가 학문으로 인정받은 회의) |\n| 1960년대 | 규칙 기반 **전문가 시스템** (전문가 지식을 규칙으로 입력) |\n| 1970년대 초 | 1차 AI 암흑기 |\n| 1987~1993 | 2차 AI 암흑기 |\n| 2010~ | **AI의 부활** — 딥러닝 중심으로 GPT, 자율주행 등 실생활 응용 확대 |\n\n> 🧪 튜링 테스트: 기계가 인간과 비슷한 수준으로 대화가 가능하다면 지능이 있다고 인정하는 방식. 심판자를 일정 비율 이상 속이면 '지능을 가진 것'으로 간주해요. 최초 통과 챗봇은 **유진 구스트만**.\n\n## 2. 인공지능의 종류 (능력 기준)\n\n| 구분 | 뜻 | 예시 |\n|---|---|---|\n| 약인공지능 (Weak AI) | 특정 분야에서 주어진 일을 인간의 의도에 따라 수행 | 알파고, ChatGPT |\n| 강인공지능 (Strong AI) | 인간과 동일한 수준의 지성을 구현하려는 시도 | 영화 「그녀(HER)」 |\n| 초인공지능 (Super AI) | 과학기술·사회적 능력 등 모든 영역에서 인간보다 뛰어남 | 아이언맨의 자비스 |\n\n## 3. 인공지능 딜레마\n\n- **애실로마 AI 원칙** (Beneficial AI 2017): AI의 미래 방향 정립, 윤리 원칙 수립, 기술발전과 규제의 균형 → AI 윤리 가이드라인의 기반\n- **불쾌한 골짜기**: 로봇이 사람을 닮을수록 호감이 커지다가 어느 수준에서 갑자기 강한 거부감을 느끼는 현상\n- **자율주행 딜레마**: 사고 상황에서 누구를 보호할지에 대한 윤리 문제\n\n---\n\n## 4. 머신러닝이란?\n\n- 데이터를 기반으로 학습을 시켜서 **예측**하게 만드는 기법\n- 통계학 · 데이터 마이닝 · 컴퓨터과학이 어우러진 분야\n- 흐름: **Data → Model(알고리즘).fit() → 예측**\n\n## 5. 머신러닝의 종류\n\n| 종류 | 정답(Label) | 하는 일 | 예시 |\n|---|---|---|---|\n| **지도학습** | 있음 | 분류 / 회귀 | 스팸 메일 분류, 집 가격 예측 |\n| **비지도학습** | 없음 | 숨겨진 구조·패턴 찾기 (군집, 차원 축소) | 쇼핑몰 고객 세분화, 손글씨 데이터 압축 |\n| **강화학습** | 완전한 답 대신 **보상** | 보상이 커지는 방향으로 행동 학습 | 알파고, 로봇청소기 |\n\n### 지도학습: 분류 vs 회귀\n\n| | 분류 (Classification) | 회귀 (Regression) |\n|---|---|---|\n| 정답 데이터 | **범주형** (이름·종류) | **연속형(수치형)** (사칙연산이 의미 있음) |\n| 출력 | 미리 정의된 클래스 중 하나 | 연속적인 실수 값 |\n| 종류·특징 | 이진분류, 다중분류 | 예측값의 미묘한 차이는 크게 중요하지 않음 |\n\n---\n\n## 6. 머신러닝 7과정\n\n| 단계 | 핵심 |\n|---|---|\n| 1. 문제 정의 | 비즈니스 목적, 지도/비지도/강화, 분류/회귀 결정 |\n| 2. 데이터 수집 | File(CSV, XML, JSON), DB, 웹 크롤러, IoT 센서, 설문 |\n| 3. 데이터 전처리 | 결측치·이상치 처리, 특성공학(Scaling, Encoding, Binning, Transform) |\n| 4. EDA | 기술통계, 변수 간 상관관계, 시각화(pandas, matplotlib, seaborn), Feature Selection |\n| 5. 모델 선택 · 하이퍼파라미터 조정 | 목적에 맞는 모델 고르기, 사람이 직접 넣는 설정값 튜닝 |\n| 6. 학습 | scikit-learn으로 `fit` / `predict` |\n| 7. 평가 | 분류: 정확도·재현율·정밀도·F1·AUC / 회귀: MSE·RMSE·R² |\n\n> 🔧 특성공학 4가지 — Scaling: 단위 변환 · Encoding: 범주형 → 수치형 · Binning: 수치형 → 범주형 · Transform: 새로운 속성 추출\n\n### 학습 코드의 기본 모양\n\n```python\n# X: Feature(독립변수), y: Label(종속변수)\n# train : test = 7 : 3 정도로 나눔\nmodel.fit(X_train, y_train)   # train 데이터의 문제와 정답으로 학습\npred = model.predict(X_test)  # test 데이터의 문제를 넣어 정답 예측\n```\n\n### 직접 해 보기 — 7:3으로 나누고, 아주 단순한 \"모델\"로 예측\n\n데이터를 섞어서 7:3으로 나누는 것, 그리고 `fit`이 \"train에서 무언가를 배워 두는 것\", `predict`가 \"배운 것으로 답하는 것\"이라는 점만 보면 돼요. 여기서 모델은 \"공부 시간이 기준보다 많으면 합격\"이라는 기준 하나를 배워요."
+      },
+      {
+        "id": "ML_1_INTRO_cell_1",
+        "type": "code",
+        "content": "import random\n\n# (공부 시간, 합격 여부)\ndata = [(1, 0), (2, 0), (2, 0), (3, 0), (4, 0), (5, 1), (5, 0), (6, 1),\n        (6, 1), (7, 1), (8, 1), (9, 1), (3, 0), (7, 1), (4, 1), (8, 1)]\nrandom.seed(0)\nrandom.shuffle(data)\ncut = int(len(data) * 0.7)\ntrain, test = data[:cut], data[cut:]\nprint(\"train\", len(train), \"개 / test\", len(test), \"개\")\n\ndef fit(rows):\n    # 합격한 사람과 불합격한 사람의 평균 공부 시간 사이를 기준으로 삼아요.\n    yes = [h for h, y in rows if y == 1]\n    no = [h for h, y in rows if y == 0]\n    return (sum(yes) / len(yes) + sum(no) / len(no)) / 2\n\ndef predict(threshold, hours):\n    return [1 if h >= threshold else 0 for h in hours]\n\nthreshold = fit(train)\npred = predict(threshold, [h for h, _ in test])\nanswer = [y for _, y in test]\ncorrect = sum(p == a for p, a in zip(pred, answer))\nprint(f\"배운 기준: {threshold:.2f}시간\")\nprint(\"예측:\", pred)\nprint(\"정답:\", answer)\nprint(f\"정확도: {correct}/{len(test)}\")\n"
+      },
+      {
+        "id": "ML_1_INTRO_cell_2",
+        "type": "markdown",
+        "content": "### 머신러닝 모델 개략도\n\n- **지도학습** — 분류: KNN, 결정트리, 로지스틱 회귀, SVC / 회귀: 선형회귀, 릿지, 라쏘, SVR / 앙상블: 보팅, 배깅(랜덤포레스트), 부스팅(Ada, GBM, XGBoost, LightGBM)\n- **비지도학습** — 차원축소, 군집\n\n---\n\n## ⚠️ 헷갈리기 쉬운 포인트\n\n- **하이퍼파라미터**는 모델이 스스로 배우는 값이 아니라 **사람이 직접 정해 주는 설정값**이에요.\n- 강화학습도 '정답'이 아니라 **보상**을 보고 배운다는 점이 지도학습과 달라요.\n- X는 문제(특성, 독립변수), y는 정답(레이블, 종속변수)"
+      }
+    ]
+  },
+  {
+    "id": "ML_2_KNN",
+    "filename": "ml-02-knn.md",
+    "title": "머신러닝 2. 일반화 · 과대/과소적합 · KNN",
+    "category": "ml",
+    "cells": [
+      {
+        "id": "ML_2_KNN_cell_0",
+        "type": "markdown",
+        "content": "# 머신러닝 2. 일반화 · 과대/과소적합 · KNN\n\n> 🎯 학습 목표 — ① 일반화, 과대적합, 과소적합을 이해할 수 있다. ② KNN 알고리즘을 이해할 수 있다.\n\n## 한눈에 보기\n\n- 목표는 **일반화**: train에서 배운 걸로 test(처음 보는 데이터)도 잘 맞히기\n- 너무 외우면 **과대적합**, 너무 대충 배우면 **과소적합**\n- **KNN** = 가장 가까운 k개의 이웃을 보고 다수결(분류) / 평균(회귀)\n- k가 작으면 과대적합 위험, k가 크면 과소적합 위험\n\n---\n\n## 1. 일반화 · 과대적합 · 과소적합\n\n| 용어 | 뜻 | 시험 공부 비유 |\n|---|---|---|\n| **과대적합** (Overfitting) | train 데이터에 너무 과도하게 학습 → train에서만 잘 되고 test 성능 저하 | 책 한 권만 달달 암기. 그 책 문제만 맞음 (학생A) |\n| **과소적합** (Underfitting) | train 데이터를 충분히 반영 못 함 → train, test 모두 성능 저하 | 여러 책을 훑어만 봄. 공부한 내용도 틀림 (학생B) |\n| **일반화** (Generalization) ⭐ | train으로 학습한 모델이 test도 정확히 예측 | 개념을 이해해서 새 문제도 맞힘 |\n\n> ⛵ 보트 구매 예측 — 「45세 이상 + 자녀 셋 미만 + 이혼하지 않음」처럼 조건이 너무 세세함 → **과대적합** / 「주택을 보유한 고객」처럼 너무 단순함 → **과소적합**\n\n## 2. 모델 복잡도\n\n- 경계가 **점 하나하나를 따라감** → 복잡한 모델 → 과대적합 쪽\n- 경계가 **전체 흐름만 따라감** → 단순한 모델 → 과소적합 쪽\n- 목표: **일반화 성능이 최대가 되는 복잡도** 찾기\n\n### 복잡도 해결 방법\n\n- 데이터 양이 많으면 일반화에 도움\n- 훈련 데이터의 **다양성**이 보장되어야 함 (편중된 데이터를 많이 모으는 건 도움 X)\n- **규제(Regularization)**로 모델 복잡도를 적정선으로 설정\n\n---\n\n## 3. KNN (K-Nearest Neighbors, 최근접 이웃)\n\n- 「유유상종」: 새 데이터와 **가장 가까운 훈련 데이터**를 찾아 예측\n- k값에 따라 볼 이웃의 수가 결정\n- **분류와 회귀 모두** 사용 가능\n\n> 🚢 타이타닉 생존 예측 — k=3 → Dead 2, Survived 1 → 예측: **Dead** / k=5 → Dead 2, Survived 3 → 예측: **Survived**. k에 따라 결과가 달라질 수 있어요!\n\n### 주요 하이퍼파라미터\n\n```python\nfrom sklearn.neighbors import KNeighborsClassifier\n\nKNeighborsClassifier(n_neighbors=5,      # 이웃의 수 k (기본값 5)\n                     weights='uniform',  # 가중치 (기본값 uniform)\n                     metric='minkowski') # 거리 계산 방법 (기본값 민코프스키)\n```\n\n| 파라미터 | 의미 | 포인트 |\n|---|---|---|\n| `n_neighbors` | 가까운 이웃 k개를 보고 다수결 | 가장 핵심. 동점 방지를 위해 보통 **홀수** |\n| `weights` | 이웃 거리마다 중요도 부여 | `uniform` 모두 동일 / `distance` 가까울수록 큰 가중치 |\n| `metric` | 「가까움」을 계산하는 방식 | 유클리드, 맨해튼, 민코프스키, 코사인 유사도 |\n\n### k값과 복잡도\n\n| k | 복잡도 | 위험 |\n|---|---|---|\n| 작을수록 | ↑ (noise에 민감) | **과대적합** |\n| 클수록 | ↓ | **과소적합** |\n\n### 거리 계산 방법\n\n```txt\n유클리드 거리 (직선 거리, 피타고라스)   d = √((x1-x2)² + (y1-y2)²)\n맨해튼 거리   (격자 길, 절댓값의 합)     d = |x1-x2| + |y1-y2|\n민코프스키 거리 (둘의 일반화)            d = (Σ |xi-yi|^p)^(1/p)\n                                       p=1 → 맨해튼, p=2 → 유클리드\n```\n\n### 직접 해 보기 — KNN을 손으로 만들기\n\n거리를 재고, 가까운 순으로 k개를 골라 다수결합니다. k를 바꾸면 결과가 뒤집히는 타이타닉 예시를 그대로 재현해 봐요."
+      },
+      {
+        "id": "ML_2_KNN_cell_1",
+        "type": "code",
+        "content": "from collections import Counter\n\ndef minkowski(a, b, p=2):\n    return sum(abs(x - y) ** p for x, y in zip(a, b)) ** (1 / p)\n\nprint(\"유클리드 (3,4)-(0,0):\", minkowski((3, 4), (0, 0), p=2))\nprint(\"맨해튼   (3,4)-(0,0):\", minkowski((3, 4), (0, 0), p=1))\n\n# (나이, 요금) → 생존 여부. 새 승객은 (30, 40).\ntrain = [((28, 42), \"Dead\"), ((33, 37), \"Dead\"), ((31, 47), \"Survived\"),\n         ((22, 30), \"Survived\"), ((40, 50), \"Survived\"), ((60, 10), \"Dead\")]\nnew = (30, 40)\n\nby_distance = sorted(train, key=lambda row: minkowski(row[0], new))\nfor point, label in by_distance:\n    print(f\"  {point} {label:8} 거리 {minkowski(point, new):.1f}\")\n\nfor k in (3, 5):\n    votes = Counter(label for _, label in by_distance[:k])\n    print(f\"k={k}: {dict(votes)} → 예측 {votes.most_common(1)[0][0]}\")\n"
+      },
+      {
+        "id": "ML_2_KNN_cell_2",
+        "type": "markdown",
+        "content": "### KNN 특징 정리\n\n- 이해하기 매우 쉽고, 큰 조정 없이도 나쁘지 않은 **기초 모델**\n- 데이터 세트(특성·샘플 수)가 크면 **예측이 느려짐**\n- 거리를 재기 때문에 **스케일 조정**이 필요할 수 있음\n- 직접 예측보다는 데이터를 파악하는 용도로 가볍게 사용\n\n---\n\n## ⚠️ 헷갈리기 쉬운 포인트\n\n- k가 **작을수록 복잡**해져요 (직관과 반대라 자주 틀려요).\n- 과소적합은 train 점수도 낮고, 과대적합은 **train은 높은데 test만 낮아요**.\n- 민코프스키의 기본값(p=2)은 결국 유클리드 거리예요."
+      }
+    ]
+  },
+  {
+    "id": "ML_3_TREE",
+    "filename": "ml-03-tree.md",
+    "title": "머신러닝 3. 결정 트리 · 교차 검증",
+    "category": "ml",
+    "cells": [
+      {
+        "id": "ML_3_TREE_cell_0",
+        "type": "markdown",
+        "content": "# 머신러닝 3. 결정 트리 · 교차 검증\n\n> 🎯 학습 목표 — ① Decision Tree 알고리즘을 이해할 수 있다. ② 교차 검증 기법을 이해할 수 있다.\n\n## 한눈에 보기\n\n- 결정 트리 = **스무고개**처럼 예/아니오 질문을 반복하며 데이터를 나누는 모델\n- 질문은 **불순도(지니 지수)가 낮아지는 방향**으로 고름\n- 깊어지면 과대적합 → **가지치기**(max_depth 등)로 제어\n- **교차 검증**: 데이터를 k개로 나눠 돌아가며 평가 → 더 믿을 만한 성능\n\n---\n\n## 1. 결정 트리 (Decision Tree)\n\n- 특정 기준(질문)에 따라 데이터를 구분하는 모델\n- **분류와 회귀 모두** 사용 가능\n- 예: 「날개가 있나요?」 → 「날 수 있나요?」 / 「지느러미가 있나요?」로 매·펭귄·돌고래·곰 구분\n\n### 불순도와 지니 지수\n\n- **불순도(impurity)**: 하나의 노드에 여러 클래스가 섞여 있는 정도\n- **지니 지수(Gini)**: 노드 분할 기준. 질문이 얼마나 좋은지 수치로 확인 — 0에 가까울수록 잘 분류됨(**좋은 질문**), 높을수록 섞여 있음\n\n```txt\nGini = 1 - Σ pᵢ²      (pᵢ = 노드 안에서 i번째 클래스의 비율)\n```\n\n> 🧭 의사결정 방향 = **불순도가 낮아지는 방향**\n\n### 직접 해 보기 — 지니 지수로 좋은 질문 고르기\n\n질문 두 개로 동물 8마리를 나눠 보고, 나눈 뒤의 지니 지수(가중 평균)가 더 낮은 질문을 고릅니다. 결정 트리가 매 노드에서 하는 일이 이거예요."
+      },
+      {
+        "id": "ML_3_TREE_cell_1",
+        "type": "code",
+        "content": "def gini(labels):\n    n = len(labels)\n    if n == 0:\n        return 0.0\n    return 1 - sum((labels.count(c) / n) ** 2 for c in set(labels))\n\nanimals = [\n    {\"이름\": \"매\", \"날개\": True, \"지느러미\": False, \"종류\": \"새\"},\n    {\"이름\": \"참새\", \"날개\": True, \"지느러미\": False, \"종류\": \"새\"},\n    {\"이름\": \"펭귄\", \"날개\": True, \"지느러미\": False, \"종류\": \"새\"},\n    {\"이름\": \"까치\", \"날개\": True, \"지느러미\": False, \"종류\": \"새\"},\n    {\"이름\": \"돌고래\", \"날개\": False, \"지느러미\": True, \"종류\": \"포유류\"},\n    {\"이름\": \"곰\", \"날개\": False, \"지느러미\": False, \"종류\": \"포유류\"},\n    {\"이름\": \"고래\", \"날개\": False, \"지느러미\": True, \"종류\": \"포유류\"},\n    {\"이름\": \"상어\", \"날개\": False, \"지느러미\": True, \"종류\": \"어류\"},\n]\nlabels = [a[\"종류\"] for a in animals]\nprint(\"나누기 전 지니:\", round(gini(labels), 3))\n\nfor question in (\"날개\", \"지느러미\"):\n    yes = [a[\"종류\"] for a in animals if a[question]]\n    no = [a[\"종류\"] for a in animals if not a[question]]\n    after = (len(yes) * gini(yes) + len(no) * gini(no)) / len(animals)\n    print(f\"「{question}가 있나요?」 → 예 {yes} / 아니오 {no}\")\n    print(f\"   나눈 뒤 지니(가중 평균): {after:.3f}\")\n\nprint(\"한 종류만 있는 노드의 지니:\", gini([\"새\", \"새\", \"새\"]))\n"
+      },
+      {
+        "id": "ML_3_TREE_cell_2",
+        "type": "markdown",
+        "content": "### 트리 구조 용어\n\n| 용어 | 뜻 |\n|---|---|\n| Root Node (루트 노드) | 트리의 시작점 |\n| Decision Node (의사결정 노드) | 조건에 따라 데이터를 나누는 중간 노드 |\n| Leaf Node (잎/말단 노드) | 더 이상 분기가 없는 최종 결과 노드 |\n| Depth (깊이) | Root에서 Leaf까지 가장 긴 경로의 단계 수 |\n| Sub-Tree (서브 트리) | 어떤 노드를 루트로 하는 작은 트리 |\n\n### 주요 하이퍼파라미터\n\n```python\nfrom sklearn.tree import DecisionTreeClassifier\n\nDecisionTreeClassifier(criterion='gini',      # 불순도 측정 방법\n                       max_depth=None,        # 트리의 최대 깊이\n                       min_samples_split=2,   # 노드를 분할하기 위한 최소 샘플 수\n                       min_samples_leaf=1,    # 리프 노드가 가져야 할 최소 샘플 수\n                       max_leaf_nodes=None)   # 리프 노드의 최대 개수\n```\n\n### 가지치기 (Pruning)\n\n| 가지치기 전 | 가지치기 후 |\n|---|---|\n| 깊고 복잡한 트리, 세세한 조건 | 불필요한 세부 조건 제거 |\n| 해석이 어려움 | 해석이 쉬워짐 |\n| 과대적합 위험 | **과대적합 방지** |\n\n### 장단점\n\n| 장점 | 단점 |\n|---|---|\n| 이해가 쉬움 — 구조를 사람이 해석 가능 | **과대적합 위험** — 너무 세세하게 나누면 일반화가 안 됨 |\n| 전처리 적음 — 스케일 조정·정규화 거의 불필요 | **작은 변화에 민감** — 데이터가 조금 바뀌어도 구조가 확 달라짐 |\n| 범주형·수치형 모두 가능, 결정 과정을 시각화 가능 | |\n\n> 🍄 실습: Mushroom 데이터셋 — 8124개 버섯 데이터, 22개 특징(서식지·분포 형태·타박상·냄새 등), 라벨은 독성(p) / 식용(e)\n\n---\n\n## 2. 모델 일반화 성능 평가\n\n| 데이터 | 용도 |\n|---|---|\n| Train set | 모델 학습 |\n| Validation set | 하이퍼파라미터 튜닝 |\n| Test set | 최종 성능 평가 (일반화 성능은 보통 이걸로 판단) |\n\n## 3. 교차 검증 (Cross Validation)\n\n학습-평가 데이터를 골고루 설정해 모델의 안정성을 높이고 과대적합을 줄이는 통계적 기법\n\n### K-Fold 교차 검증 순서\n\n1. Train 데이터를 k개의 그룹(Fold)으로 나누기\n2. k-1개 그룹으로 학습\n3. 남은 1개 그룹으로 평가\n4. 2~3번을 k번 반복 (모든 Fold가 한 번씩 검증에 사용됨)\n5. 모든 결과의 **평균** 구하기\n\n```python\nfrom sklearn.model_selection import cross_val_score\n\nscores = cross_val_score(model, X_train, y_train, cv=5)  # k=5\nprint(scores.mean())\n```\n\n### 직접 해 보기 — K-Fold가 데이터를 나누는 방식"
+      },
+      {
+        "id": "ML_3_TREE_cell_3",
+        "type": "code",
+        "content": "data = list(range(10))   # 샘플 10개의 번호\nk = 5\nsize = len(data) // k\nfor fold in range(k):\n    valid = data[fold * size:(fold + 1) * size]\n    train = [x for x in data if x not in valid]\n    print(f\"{fold + 1}번째: 학습 {train}  검증 {valid}\")\nprint(f\"→ 모델은 {k}번 학습되고, 모든 샘플이 한 번씩 검증에 쓰여요.\")\n"
+      },
+      {
+        "id": "ML_3_TREE_cell_4",
+        "type": "markdown",
+        "content": "### 장단점\n\n- 👍 모든 데이터를 학습과 평가에 활용 → 안정적이고 정확, 과대적합 감소(일반화에 도움)\n- 👍 데이터가 충분히 크지 않아도 유용\n- 👎 여러 번 학습·평가 → **계산량이 많아짐**\n\n---\n\n## ⚠️ 헷갈리기 쉬운 포인트\n\n- 지니 지수는 **낮을수록** 좋아요.\n- 결정 트리는 스케일 조정이 거의 필요 없어요 (KNN과 반대).\n- 교차 검증은 test set을 대신하는 게 아니라 **train 안에서** 돌려 보는 거예요."
+      }
+    ]
+  },
+  {
+    "id": "ML_4_ENSEMBLE",
+    "filename": "ml-04-ensemble.md",
+    "title": "머신러닝 4. 앙상블 · 그리드서치",
+    "category": "ml",
+    "cells": [
+      {
+        "id": "ML_4_ENSEMBLE_cell_0",
+        "type": "markdown",
+        "content": "# 머신러닝 4. 앙상블 · 그리드서치\n\n> 🎯 학습 목표 — ① 앙상블(Ensemble) 개념을 이해할 수 있다. ② 앙상블 모델을 활용하여 학습하는 방법을 이해하고 사용할 수 있다.\n\n## 한눈에 보기\n\n- 앙상블 = 여러 모델을 연결해 **더 강력한 모델**을 만드는 기법 (집단지성)\n- **보팅**: 다른 종류 모델 투표 / **배깅**: 같은 종류 모델 병렬 / **부스팅**: 같은 종류 모델 순차적으로 오류 개선\n- 대표 모델: 랜덤 포레스트(배깅), AdaBoost · GBM · XGBoost(부스팅)\n- **GridSearchCV**: 하이퍼파라미터 조합을 모두 시도해 최고 조합을 찾아 줌\n\n---\n\n## 1. 앙상블의 종류\n\n| 종류 | 모델 구성 | 방식 |\n|---|---|---|\n| **보팅 (Voting)** | 여러 개의 **다른 종류** 모델 | 예측 결과를 투표 혹은 평균으로 최종 선정 |\n| **배깅 (Bagging)** | 여러 개의 **같은 종류** 모델 | 데이터 샘플링을 다르게(중첩 허용, Bootstrap) 해서 투표/평균 |\n| **부스팅 (Boosting)** | 여러 개의 **같은 종류** 모델 | **순차적**으로 학습-예측하며 오류를 개선 |\n\n### 앙상블 학습의 특징\n\n- 단일 모델의 약점을 여러 모델을 결합해 보완\n- 뛰어난 모델만 모으는 것보다 **서로 다른 유형**을 섞는 게 오히려 도움이 될 수 있음\n- 랜덤 포레스트와 부스팅 알고리즘은 모두 **결정 트리**를 기반으로 함\n- 결정 트리의 단점(과적합)은 수십~수천 개 결합으로 보완, 장점(직관적 분류 기준)은 강화\n\n### 하드 보팅 vs 소프트 보팅\n\n| 하드 보팅 | 소프트 보팅 |\n|---|---|\n| 각 모델의 예측 클래스로 **다수결** | 각 모델의 **클래스별 확률을 평균**해 가장 높은 클래스 선택 |\n\n### 직접 해 보기 — 하드와 소프트가 다른 답을 내는 경우"
+      },
+      {
+        "id": "ML_4_ENSEMBLE_cell_1",
+        "type": "code",
+        "content": "# 모델 3개가 낸 \"합격일 확률\"\nprobs = {\"모델A\": 0.55, \"모델B\": 0.52, \"모델C\": 0.05}\n\nhard_votes = [\"합격\" if p >= 0.5 else \"불합격\" for p in probs.values()]\nhard = max(set(hard_votes), key=hard_votes.count)\nprint(\"하드 보팅 표:\", hard_votes, \"→\", hard)\n\navg = sum(probs.values()) / len(probs)\nsoft = \"합격\" if avg >= 0.5 else \"불합격\"\nprint(f\"소프트 보팅 평균 확률: {avg:.2f} → {soft}\")\nprint(\"모델C가 '확실히 불합격'이라고 본 정도까지 반영하는 게 소프트 보팅이에요.\")\n"
+      },
+      {
+        "id": "ML_4_ENSEMBLE_cell_2",
+        "type": "markdown",
+        "content": "### 배깅 vs 부스팅\n\n| 비교 | Bagging | Boosting |\n|---|---|---|\n| 특징 | **병렬** 앙상블 (각 모델이 서로 독립적) | **연속** 앙상블 (이전 모델의 오차를 고려) |\n| 대표 알고리즘 | Random Forest | AdaBoost, Gradient Boosting, XGBoost |\n| 데이터 선택 | 무작위 선택 | 무작위 선택 + **오류 데이터에 가중치** |\n\n---\n\n## 2. 랜덤 포레스트 (Random Forest) — 배깅\n\n- 여러 결정 트리가 각자 데이터를 샘플링해 학습 → 모든 트리의 **소프트 보팅**으로 예측\n- 서로 다른 방향으로 과대적합된 트리를 많이 만들고 평균 내어 **일반화**\n- 다양한 트리를 만드는 방법: 트리마다 사용하는 **데이터**를 무작위 선택 + 노드 분할 기준이 되는 **특성**을 무작위 선택\n- 분류와 회귀 모두 가능\n\n```python\nfrom sklearn.ensemble import RandomForestClassifier\n\nrf_clf = RandomForestClassifier(n_estimators=100,  # 결정 트리의 개수\n                                random_state=0)    # 랜덤 시드\n```\n\n### 직접 해 보기 — 부트스트랩 샘플링\n\n배깅의 \"중첩을 허용해서 뽑기\"는 이런 모양이에요. 같은 샘플이 여러 번 뽑히고, 한 번도 안 뽑히는 샘플도 생겨서 트리마다 보는 데이터가 달라져요."
+      },
+      {
+        "id": "ML_4_ENSEMBLE_cell_3",
+        "type": "code",
+        "content": "import random\n\nrandom.seed(1)\ndata = [\"A\", \"B\", \"C\", \"D\", \"E\", \"F\"]\nfor tree in range(1, 4):\n    sample = [random.choice(data) for _ in data]\n    left_out = sorted(set(data) - set(sample))\n    print(f\"트리{tree}: {sample}  안 뽑힘: {left_out}\")\n"
+      },
+      {
+        "id": "ML_4_ENSEMBLE_cell_4",
+        "type": "markdown",
+        "content": "## 3. 부스팅 (Boosting)\n\n1. 처음 모델이 예측 → 잘못 분류된 데이터에 **가중치** 부여\n2. 부여된 가중치가 다음 모델에 영향\n3. 잘못 분류된 데이터에 집중해 개선된 규칙을 만드는 단계를 반복\n\n### AdaBoost (Adaptive Boosting)\n\n- 트리 기반이지만 랜덤 포레스트처럼 트리들이 독립적이지 않음\n- 동작 순서: ① 첫 트리로 대충 분류 → ② 틀린 데이터에 높은 가중치, 맞은 데이터에 낮은 가중치 → ③④ 가중치를 반영해 다시 분류 반복 → ⑤ 진행한 분류들을 **결합**\n\n```python\nfrom sklearn.ensemble import AdaBoostClassifier\n\nada_clf = AdaBoostClassifier(n_estimators=50,\n                             learning_rate=1.0,  # 가중치 갱신 변동폭 (0~1, 기본값 1.0)\n                             random_state=0)\n```\n\n### GBM (Gradient Boosting Machine)\n\n- AdaBoost와 유사하지만 **강력한 사전 가지치기** 사용\n- 랜덤 포레스트보다 예측 성능이 조금 더 좋은 경우가 많음\n- 대신 **학습 시간이 오래 걸리고** 튜닝 노력이 더 필요\n\n```python\nfrom sklearn.ensemble import GradientBoostingClassifier\n\ngb_clf = GradientBoostingClassifier(n_estimators=100,\n                                    learning_rate=0.1,  # 기본값 0.1\n                                    max_depth=3,        # 작게! 보통 5보다 깊지 않게\n                                    random_state=0)\n```\n\n### XGBoost\n\n- 트리 기반 앙상블 중 **가장 각광받는** 알고리즘 중 하나, 분류 성능이 뛰어남\n- GBM 기반 + **Early Stopping** + **과대적합 방지 규제** → GBM의 느린 학습·과대적합 문제 해결\n- 대규모 문제에 그래디언트 부스팅을 쓰려면 XGBoost\n\n```python\n# 설치: pip install xgboost  (또는 conda install -c conda-forge py-xgboost)\nfrom xgboost import XGBClassifier\n\nxgb_clf = XGBClassifier(n_estimators=100, learning_rate=0.1, max_depth=3, random_state=0)\n```\n\n> 📊 실습: 유방암 데이터로 RandomForest / AdaBoost / GBM / XGBoost를 학습하고, `feature_importances_`로 특성 중요도를 bar 차트로 그려 보기\n\n---\n\n## 4. GridSearchCV — 하이퍼파라미터 튜닝\n\n- 사용자가 모델과 하이퍼파라미터 후보를 지정\n- GridSearchCV가 **모든 조합**을 순차적으로 바꿔 가며 (교차 검증으로) 학습·평가\n- 가장 성능이 좋은 하이퍼파라미터를 알려 줌\n\n```python\nfrom sklearn.model_selection import GridSearchCV, KFold\nfrom sklearn.tree import DecisionTreeClassifier\n\nparams = {\n    'max_depth': [3, 5, 7],\n    'max_leaf_nodes': [4, 6, 8],\n    'min_samples_split': [2000, 3000, 4000],\n    'min_samples_leaf': [400, 500, 600],\n}\n\nmodel = DecisionTreeClassifier(random_state=0)\ngrid = GridSearchCV(model, param_grid=params,\n                    cv=KFold(n_splits=10, shuffle=True),\n                    scoring='accuracy', n_jobs=-1)\ngrid.fit(X_train, y_train)\n\nprint(grid.best_params_)              # 최고 성능일 때의 파라미터 조합\nmodel_best = grid.best_estimator_     # 그 조합으로 학습된 모델\nprint(model_best.feature_importances_)  # 영향력 높은 특성 확인\n```\n\n> ✏️ GridSearchCV의 인자 이름은 **`param_grid`**예요. (교안의 오타 GirdSerchCV, XGBClassifer 등은 실제 이름으로 고쳐 두었어요.)\n\n### 직접 해 보기 — 그리드서치는 몇 번 학습할까?"
+      },
+      {
+        "id": "ML_4_ENSEMBLE_cell_5",
+        "type": "code",
+        "content": "from itertools import product\n\nparams = {\n    \"max_depth\": [3, 5, 7],\n    \"max_leaf_nodes\": [4, 6, 8],\n    \"min_samples_split\": [2000, 3000, 4000],\n    \"min_samples_leaf\": [400, 500, 600],\n}\ncombos = list(product(*params.values()))\ncv = 10\nprint(\"조합 수:\", len(combos))\nprint(\"처음 두 조합:\", combos[:2])\nprint(\"학습 횟수 = 조합 수 × cv =\", len(combos) * cv)\n"
+      },
+      {
+        "id": "ML_4_ENSEMBLE_cell_6",
+        "type": "markdown",
+        "content": "---\n\n## ⚠️ 헷갈리기 쉬운 포인트\n\n- 보팅은 **다른 종류**, 배깅·부스팅은 **같은 종류** 모델을 써요.\n- 배깅은 **병렬(독립)**, 부스팅은 **순차(이전 오류 반영)**\n- learning_rate 기본값: AdaBoost **1.0**, GBM·XGBoost **0.1**\n- 그리드서치는 조합 수만큼 (× cv 횟수) 학습하므로 후보가 많을수록 오래 걸려요."
+      }
+    ]
+  },
+  {
+    "id": "ML_5_LINEAR_REGRESSION",
+    "filename": "ml-05-linear-regression.md",
+    "title": "머신러닝 5. 선형 회귀",
+    "category": "ml",
+    "cells": [
+      {
+        "id": "ML_5_LINEAR_REGRESSION_cell_0",
+        "type": "markdown",
+        "content": "# 머신러닝 5. 선형 회귀\n\n> 🎯 학습 목표 — ① 선형회귀 모델을 이해하고 사용할 수 있다. ② 회귀 모델의 평가 방법을 이해할 수 있다.\n\n## 한눈에 보기\n\n- 선형 회귀 = 데이터를 가장 잘 나타내는 **직선(ŷ = wx + b)**으로 연속적인 숫자를 예측\n- 좋은 직선 = **MSE(평균제곱오차)가 최소**인 직선\n- MSE를 최소로 만드는 w, b는 **경사하강법**으로 찾음\n- 과대적합은 **규제**(L1 Lasso, L2 Ridge)로 제어\n\n---\n\n## 1. 선형 모델과 선형 회귀\n\n- **선형 모델**: 데이터를 가장 잘 설명하는 하나의 직선을 그리는 모델. 분류·회귀 모두 가능\n- **선형 회귀**: 직선 형태의 1차식으로 **연속적인 숫자**를 예측 (집값, 주가 예측)\n- 학습 데이터에 없는 새 데이터의 값을 직선 위에서 읽어 예측\n\n```txt\nŷ = wx + b\n```\n\n| 기호 | 이름 | 의미 |\n|---|---|---|\n| ŷ | 예측값 (종속변수) | 예: 시험 성적 |\n| x | 특성값 (독립변수) | 예: 공부한 시간 |\n| w | 가중치(weight), 계수(coefficient) | 각 특성이 예측값에 얼마나 영향을 주는가 (기울기) |\n| b | 편향(bias), 절편(intercept) | x가 0일 때의 예측값, 직선의 시작 위치 |\n\n> 📝 예: 7시간 공부 → 70점이면 y = 10x + 0\n\n## 2. 오차와 비용함수\n\n- **오차(error)** = 실제값(target) − 예측값(predict)\n- **비용함수** = 실제값과 예측값의 차이(오차)를 측정하는 함수\n\n### MSE (Mean Squared Error, 평균제곱오차)\n\n```txt\nMSE = (1/n) Σ (yᵢ - ŷᵢ)²\n```\n\n**제곱하는 이유**\n\n- 오차의 부호(+, −) 없애기\n- 많이 틀릴수록 패널티가 더 커져서 빠른 학습 가능\n- 제곱식은 미분하면 선형함수가 되어 계산이 쉬움\n\n> 🏁 선형 회귀 모델의 최종 목표: MSE가 최소가 되는 최적의 선을 긋도록 **w(가중치)와 b(편향)를 찾는 것!**\n\n## 3. 경사하강법 (Gradient Descent)\n\n비용함수의 기울기(경사)를 구해 **기울기가 낮은 쪽으로 계속 이동**하며 값을 최적화하는 방법\n\n1. **Step 1. 아무 지점을 찍는다** — 임의의 w 설정 후 비용함수 기울기(미분값) 계산\n2. **Step 2. 점진적으로 움직인다** — 결과에 따라 w 업데이트 후 다시 기울기 계산\n3. **Step 3. 가장 낮은 지점까지 반복한다**\n\n```txt\nw ← w - η · ∂MSE/∂w        (η = 학습률)\n```\n\n### 학습률 (Learning rate, η)\n\n| 학습률이 너무 크면 | 학습률이 너무 작으면 |\n|---|---|\n| 최저점을 지나쳐 왔다 갔다 하거나 발산 | 너무 조금씩 움직여 학습이 매우 느림 |\n\n### 직접 해 보기 — 경사하강법으로 w, b 찾기\n\n공부 시간과 점수 데이터에서 w=0, b=0으로 시작해 MSE가 줄어드는 쪽으로 조금씩 움직입니다. 학습률 0.02는 잘 내려가고, 0.06처럼 너무 크면 발산하는 것도 확인해 보세요."
+      },
+      {
+        "id": "ML_5_LINEAR_REGRESSION_cell_1",
+        "type": "code",
+        "content": "xs = [1, 2, 3, 4, 5, 6, 7]\nys = [12, 19, 31, 42, 48, 61, 70]   # 대략 y = 10x\nn = len(xs)\n\ndef mse(w, b):\n    return sum((y - (w * x + b)) ** 2 for x, y in zip(xs, ys)) / n\n\ndef descend(lr, steps):\n    w, b = 0.0, 0.0\n    for step in range(steps + 1):\n        if step % (steps // 4) == 0:\n            print(f\"  {step:4}번째  w={w:8.3f}  b={b:8.3f}  MSE={mse(w, b):12.2f}\")\n        # MSE를 w, b로 미분한 값(기울기)\n        dw = -2 / n * sum(x * (y - (w * x + b)) for x, y in zip(xs, ys))\n        db = -2 / n * sum(y - (w * x + b) for x, y in zip(xs, ys))\n        w -= lr * dw\n        b -= lr * db\n    return w, b\n\nprint(\"학습률 0.02\")\nw, b = descend(0.02, 2000)\nprint(\"학습률 0.06 (너무 큼)\")\ndescend(0.06, 40)\nprint(f\"→ 찾은 직선: ŷ = {w:.2f}x + {b:.2f}, 8시간 공부하면 {w * 8 + b:.1f}점\")\n"
+      },
+      {
+        "id": "ML_5_LINEAR_REGRESSION_cell_2",
+        "type": "markdown",
+        "content": "---\n\n## 4. 회귀 모델 평가지표\n\n| 지표 | 뜻 | 좋은 방향 |\n|---|---|---|\n| MSE | 오차 제곱의 평균 | 작을수록 |\n| RMSE | MSE의 제곱근 (원래 단위로 해석) | 작을수록 |\n| **R² (결정계수)** | 모델이 데이터의 변동을 얼마나 설명하는가 | 1에 가까울수록 |\n\nsklearn은 회귀 모델의 `score()`에 **R²**를 기본으로 사용해요.\n\n```txt\nR² = 1 - SSE / SST\nSST: 편차의 제곱합 (평균값과 실제값의 차이)\nSSE: 오차의 제곱합 (예측값과 실제값의 차이)\nSSR: 예측값과 평균값 차이의 제곱합\n```\n\n```python\nfrom sklearn.linear_model import LinearRegression\nfrom sklearn.metrics import mean_squared_error, r2_score\n\nlr = LinearRegression()\nlr.fit(X_train, y_train)\nprint(lr.coef_, lr.intercept_)   # w, b\n\npred = lr.predict(X_test)\nmse = mean_squared_error(y_test, pred)\nprint(mse, mse ** 0.5, r2_score(y_test, pred))  # MSE, RMSE, R²\n```\n\n### 직접 해 보기 — MSE, RMSE, R² 손으로 계산"
+      },
+      {
+        "id": "ML_5_LINEAR_REGRESSION_cell_3",
+        "type": "code",
+        "content": "actual = [12, 19, 31, 42, 48, 61, 70]\npred = [10.2, 20.1, 30.0, 39.9, 49.8, 59.7, 69.6]\n\nn = len(actual)\nmean = sum(actual) / n\nsse = sum((a - p) ** 2 for a, p in zip(actual, pred))\nsst = sum((a - mean) ** 2 for a in actual)\nmse = sse / n\nprint(f\"MSE  = {mse:.3f}\")\nprint(f\"RMSE = {mse ** 0.5:.3f}  (점수 단위로 평균 이만큼 틀림)\")\nprint(f\"R²   = {1 - sse / sst:.4f}\")\n"
+      },
+      {
+        "id": "ML_5_LINEAR_REGRESSION_cell_4",
+        "type": "markdown",
+        "content": "## 5. 장단점\n\n| 장점 | 단점 |\n|---|---|\n| 결과 예측(추론) 속도가 빠름 | 특성이 적은 저차원 데이터에선 다른 모델이 더 나을 수 있음 |\n| 대용량 데이터에도 활용 가능 | 복잡도를 제어할 방법이 없어 **과대적합되기 쉬움** → 규제로 제어 |\n| 특성이 많은 데이터에 훌륭한 성능 | |\n\n## 6. 규제 (Regularization)\n\n비용함수에 **페널티**를 더해 가중치가 지나치게 커지는 걸 막고 일반화 성능을 높이는 방법. **λ(alpha)가 클수록 규제가 강함**\n\n| | L1 규제 (Lasso) | L2 규제 (Ridge) |\n|---|---|---|\n| 페널티 | 가중치 **절댓값의 합** λΣ\\|w\\| | 가중치 **제곱의 합** λΣw² |\n| 효과 | 불필요한 가중치를 **0**으로 → 특성 선택 효과 | 큰 가중치에 큰 페널티 → 전체적으로 **고르게 작아짐** |\n\n```python\nfrom sklearn.linear_model import Lasso, Ridge\n\nlasso = Lasso(alpha=1.0).fit(X_train, y_train)\nridge = Ridge(alpha=1.0).fit(X_train, y_train)\n```\n\n---\n\n## ⚠️ 헷갈리기 쉬운 포인트\n\n- 선형 회귀의 비용함수는 **MSE**, 로지스틱 회귀(Ch6)는 **교차 엔트로피**\n- Lasso는 가중치를 **0으로 만들 수 있고**, Ridge는 0에 가깝게 줄이기만 해요.\n- sklearn의 alpha = 수업의 λ (클수록 규제 강함)"
+      }
+    ]
+  },
+  {
+    "id": "ML_6_CLASSIFICATION",
+    "filename": "ml-06-classification.md",
+    "title": "머신러닝 6. 선형 분류 · 분류 평가 지표",
+    "category": "ml",
+    "cells": [
+      {
+        "id": "ML_6_CLASSIFICATION_cell_0",
+        "type": "markdown",
+        "content": "# 머신러닝 6. 선형 분류 · 분류 평가 지표\n\n> 🎯 학습 목표 — ① 선형분류 모델을 이해하고 사용할 수 있다. ② 다양한 모델 평가 방법을 이해할 수 있다.\n\n## 한눈에 보기\n\n- 선형 분류 = 선형함수 값(ŷ)이 **0보다 크면 양성, 작으면 음성**\n- **로지스틱 회귀**: 이름은 회귀지만 **분류** 모델. 시그모이드로 0~1 확률을 만듦\n- **SVM**: 두 클래스 사이 **마진을 최대화**하는 경계를 찾음\n- 분류 평가는 **혼동 행렬**에서 출발: 정확도 · 재현율 · 정밀도 · F1 · ROC/AUC\n\n---\n\n## 1. 선형 분류 (Linear Classification)\n\n선형회귀 직선으로 **두 집단을 나눌 수 있다**는 점에서 착안\n\n```txt\nŷ = w₁x₁ + w₂x₂ + … + b\nŷ > 0 → 양성 클래스(positive)\nŷ < 0 → 음성 클래스(negative)\n```\n\n대표 모델: **Logistic Regression**, **SVM**\n\n## 2. 로지스틱 회귀 (Logistic Regression)\n\n- 선형 모델 기반으로 **이진 분류**(0과 1)를 수행\n- 선형 모델을 분류에 쓰는 이유: 학습·예측이 빠름, 매우 큰 데이터셋에서도 잘 동작, 특성이 많을수록 잘 동작\n\n### 시그모이드 함수\n\n선형함수의 결과값을 **0~1 사이의 확률**(ŷ이 양성일 확률)로 변환\n\n```txt\nσ(z) = 1 / (1 + e^(-z))\n```\n\n> 📝 예: 공부 시간(x) → 합격(1) / 불합격(0). 직선 대신 S자 곡선으로 확률을 예측해요.\n\n### 교차 엔트로피 오차 (Cross Entropy Error)\n\n선형 분류의 **비용함수** (cf. 선형 회귀의 비용함수는 MSE)\n\n```txt\nCE = -[ y·log(ŷ) + (1-y)·log(1-ŷ) ]\n정답이 1이면 -log(ŷ), 정답이 0이면 -log(1-ŷ) 만 남아요.\n```\n\n### 직접 해 보기 — 시그모이드와 교차 엔트로피"
+      },
+      {
+        "id": "ML_6_CLASSIFICATION_cell_1",
+        "type": "code",
+        "content": "import math\n\ndef sigmoid(z):\n    return 1 / (1 + math.exp(-z))\n\nfor z in (-4, -1, 0, 1, 4):\n    print(f\"z={z:2} → 확률 {sigmoid(z):.3f}\")\n\ndef cross_entropy(y, p):\n    return -(y * math.log(p) + (1 - y) * math.log(1 - p))\n\nprint()\nprint(\"정답 1, 예측 0.9 →\", round(cross_entropy(1, 0.9), 3), \"(잘 맞힘: 작은 벌점)\")\nprint(\"정답 1, 예측 0.1 →\", round(cross_entropy(1, 0.1), 3), \"(자신 있게 틀림: 큰 벌점)\")\n"
+      },
+      {
+        "id": "ML_6_CLASSIFICATION_cell_2",
+        "type": "markdown",
+        "content": "```python\nfrom sklearn.linear_model import LogisticRegression\n\nlog_reg = LogisticRegression()\nlog_reg.fit(X_train, y_train)\nprob = log_reg.predict_proba(X_test)  # 클래스별 확률\npred = log_reg.predict(X_test)\n```\n\n## 3. SVM (Support Vector Machine)\n\n- 두 클래스를 구분하는 **초평면(결정 경계)**을 학습하는 선형 분류기\n- 결정 경계와 가장 가까운 샘플 = **서포트 벡터**\n- 초평면과 서포트 벡터 사이 거리(**마진**)를 최대화 → 일반화 성능 향상\n\n| 장점 | 단점 |\n|---|---|\n| 고차원 데이터에 강함 | 연산량이 많아 샘플이 많으면 **학습이 매우 느림** |\n| 마진 최적화로 복잡한 경계를 만들지 않음 → 과대적합 위험 낮음 | **하이퍼파라미터 선택에 민감** |\n| **커널 함수**로 비선형 분류도 처리 가능 | |\n\n```python\nfrom sklearn.svm import SVC\n\nsvc = SVC(kernel='linear')   # 비선형이면 kernel='rbf'\nsvc.fit(X_train, y_train)\n```\n\n---\n\n## 4. 분류 모델 평가 지표\n\n### 혼동 행렬 (Confusion Matrix)\n\n| | 예측 Negative | 예측 Positive |\n|---|---|---|\n| **실제 Negative** | **TN** 실제 False를 False로 (정답) | **FP** 실제 False를 True로 (오답) |\n| **실제 Positive** | **FN** 실제 True를 False로 (오답) | **TP** 실제 True를 True로 (정답) |\n\n> 💡 읽는 법: 앞 글자(T/F)는 **맞혔는지**, 뒤 글자(P/N)는 **뭐라고 예측했는지**\n\n### 지표 정리\n\n| 지표 | 공식 | 의미 |\n|---|---|---|\n| 정확도 (Accuracy) | (TP+TN) / 전체 | 전체 중 맞게 예측한 비율 |\n| 재현율 (Recall) | TP / (TP+FN) | **실제 양성** 중 예측 양성 비율 (Sensitivity, Hit rate) |\n| 정밀도 (Precision) | TP / (TP+FP) | **예측 양성** 중 실제 양성 비율 |\n| F1-Score | 2·P·R / (P+R) | 정밀도와 재현율의 **조화평균**, 0~1, 1에 가까울수록 좋음 |\n\n> ⚠️ 정확도의 함정 — 100명 중 암 환자 5명인데 모두 「암 아님」으로 예측해도 정확도는 **95%**. 하지만 재현율은 **0**이에요. 불균형 데이터에서는 정확도만 보면 안 돼요.\n\n### 직접 해 보기 — 혼동 행렬과 지표 계산"
+      },
+      {
+        "id": "ML_6_CLASSIFICATION_cell_3",
+        "type": "code",
+        "content": "def report(actual, pred):\n    tp = sum(a == 1 and p == 1 for a, p in zip(actual, pred))\n    tn = sum(a == 0 and p == 0 for a, p in zip(actual, pred))\n    fp = sum(a == 0 and p == 1 for a, p in zip(actual, pred))\n    fn = sum(a == 1 and p == 0 for a, p in zip(actual, pred))\n    acc = (tp + tn) / len(actual)\n    recall = tp / (tp + fn) if tp + fn else 0\n    precision = tp / (tp + fp) if tp + fp else 0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0\n    print(f\"TP={tp} TN={tn} FP={fp} FN={fn}\")\n    print(f\"정확도 {acc:.2f} · 재현율 {recall:.2f} · 정밀도 {precision:.2f} · F1 {f1:.2f}\")\n\n# 정확도의 함정: 100명 중 암 환자 5명, 전부 \"암 아님\"으로 예측\nactual = [1] * 5 + [0] * 95\nprint(\"모두 음성으로 찍은 모델\")\nreport(actual, [0] * 100)\n\nprint()\nprint(\"환자 5명 중 4명을 찾고, 건강한 사람 3명을 잘못 잡은 모델\")\npred = [1, 1, 1, 1, 0] + [1, 1, 1] + [0] * 92\nreport(actual, pred)\n"
+      },
+      {
+        "id": "ML_6_CLASSIFICATION_cell_4",
+        "type": "markdown",
+        "content": "### 상황별로 중요한 지표\n\n| 재현율(Recall)이 중요한 경우 | 정밀도(Precision)가 중요한 경우 |\n|---|---|\n| 실제 양성을 음성으로 놓치면(FN) 큰일 | 실제 음성을 양성으로 잘못 판단하면(FP) 큰일 |\n| 암 진단, 금융 사기 판별, 도둑 판별 | 스팸메일 분류(정상 메일을 스팸 처리하면 안 됨), 아이용 안전 영상 분류 |\n\n### ROC curve와 AUC\n\n- **ROC curve**: 임계값을 바꿔 가며 (FPR, TPR)을 그린 곡선\n- **AUC**: ROC 곡선 아래 면적. 양성과 음성을 얼마나 잘 구분하는지 0~1로 표현 — 1에 가까울수록 좋은 모델, 불균형 데이터에도 강하고 공정한 평가 가능\n\n```python\nfrom sklearn.metrics import (confusion_matrix, accuracy_score, recall_score,\n                             precision_score, f1_score, roc_auc_score)\n\nprint(confusion_matrix(y_test, pred))\nprint(accuracy_score(y_test, pred), recall_score(y_test, pred),\n      precision_score(y_test, pred), f1_score(y_test, pred))\nprint(roc_auc_score(y_test, log_reg.predict_proba(X_test)[:, 1]))\n```\n\n---\n\n## ⚠️ 헷갈리기 쉬운 포인트\n\n- 로지스틱 **회귀**는 **분류** 모델이에요.\n- 재현율 분모는 **실제** 양성(TP+FN), 정밀도 분모는 **예측** 양성(TP+FP)\n- 「모두 양성」으로 찍으면 재현율은 1이 되지만 정밀도는 바닥 → 그래서 F1로 균형을 봐요."
+      }
+    ]
+  },
+  {
     "id": "PY_STRING_METHODS",
     "filename": "py-00a-string-methods.md",
     "title": "문자열 메서드 정리",
@@ -2203,6 +2569,495 @@ export const extraQuizzes: ChapterQuiz[] = [
         ],
         "correctIndex": 2,
         "explanation": "next()는 항상 { value, done } 객체를 돌려주고, 끝나면 done이 true가 됩니다."
+      }
+    ]
+  },
+  {
+    "chapterId": "LLM_0_OVERVIEW",
+    "questions": [
+      {
+        "question": "회사 내부 규정 문서를 근거로 답하는 챗봇을 만들려면 가장 먼저 고려할 방법은?",
+        "options": [
+          "RAG",
+          "파인튜닝",
+          "모델 크기 늘리기"
+        ],
+        "correctIndex": 0,
+        "explanation": "최신 정보나 사내 문서처럼 모델이 학습하지 않은 지식은 문서를 검색해 근거로 주는 RAG가 맞아요."
+      },
+      {
+        "question": "답변 말투와 출력 형식을 일정하게 바꾸고 싶을 때 맞는 방법은?",
+        "options": [
+          "RAG",
+          "파인튜닝",
+          "에이전트"
+        ],
+        "correctIndex": 1,
+        "explanation": "지식이 아니라 행동·형식을 바꾸는 일은 파인튜닝이 잘해요."
+      },
+      {
+        "question": "LLM이 문장을 만드는 방식을 가장 잘 설명한 것은?",
+        "options": [
+          "정답 문장을 데이터베이스에서 찾아 그대로 보여 준다",
+          "다음 토큰을 확률로 예측해 붙이는 일을 반복한다",
+          "문장 전체를 한 번에 계산해 출력한다"
+        ],
+        "correctIndex": 1,
+        "explanation": "LLM은 지금까지의 토큰을 보고 다음 토큰을 하나씩 예측해 이어 붙여요."
+      }
+    ]
+  },
+  {
+    "chapterId": "LLM_1_RAG_BUILD",
+    "questions": [
+      {
+        "question": "제품 코드 \"E-4021\"처럼 정확한 문자열을 찾는 데 강한 검색은?",
+        "options": [
+          "Dense 검색 (임베딩)",
+          "Sparse 검색 (BM25)",
+          "리랭킹"
+        ],
+        "correctIndex": 1,
+        "explanation": "임베딩 검색은 의미가 비슷한 문서를 찾는 데 강하지만 고유명사·코드·숫자에 약해요. 키워드 기반 BM25가 정확한 문자열을 잘 찾아요."
+      },
+      {
+        "question": "문서를 임베딩한 모델과 질문을 임베딩하는 모델의 관계로 맞는 것은?",
+        "options": [
+          "반드시 같은 모델이어야 한다",
+          "질문용은 더 큰 모델이 좋다",
+          "아무 모델이나 상관없다"
+        ],
+        "correctIndex": 0,
+        "explanation": "서로 다른 모델이 만든 벡터는 같은 공간에 있지 않아서 거리를 비교할 수 없어요."
+      },
+      {
+        "question": "답변이 틀렸는데 정답 문서는 검색 결과에 있었다면 어디를 먼저 점검해야 하나요?",
+        "options": [
+          "청킹과 임베딩",
+          "프롬프트와 모델 (생성 단계)",
+          "벡터 DB 종류"
+        ],
+        "correctIndex": 1,
+        "explanation": "정답 문서가 검색됐다면 검색은 성공한 거라 생성 쪽(프롬프트·모델) 문제예요."
+      },
+      {
+        "question": "Lost in the Middle 현상에 대한 대응으로 맞는 것은?",
+        "options": [
+          "문서를 최대한 많이 넣는다",
+          "가장 중요한 문서를 앞쪽이나 뒤쪽에 배치한다",
+          "Temperature를 높인다"
+        ],
+        "correctIndex": 1,
+        "explanation": "LLM은 긴 컨텍스트의 중간 내용을 잘 놓쳐서, 중요한 문서는 앞이나 뒤에 두는 게 좋아요."
+      }
+    ]
+  },
+  {
+    "chapterId": "LLM_2_STUDY",
+    "questions": [
+      {
+        "question": "\"깊게 공부할 것\"에 해당하는 것은?",
+        "options": [
+          "최신 모델 이름과 순위",
+          "프레임워크 API 사용법",
+          "임베딩과 유사도, 검색 원리"
+        ],
+        "correctIndex": 2,
+        "explanation": "모델 순위나 API는 금방 바뀌니 필요할 때 찾아보고, 잘 안 변하는 원리를 깊게 공부해요."
+      },
+      {
+        "question": "RAG를 처음 구현할 때 권장하는 방법은?",
+        "options": [
+          "처음부터 LangChain으로 만든다",
+          "프레임워크 없이 순수 파이썬으로 최소 RAG를 직접 만들어 본다",
+          "파인튜닝부터 시작한다"
+        ],
+        "correctIndex": 1,
+        "explanation": "프레임워크부터 쓰면 내부 동작을 모르게 되니 한 번은 직접 만들어 보는 게 좋아요."
+      },
+      {
+        "question": "논문 1회독에서 하는 일은?",
+        "options": [
+          "제목·초록·그림·결론만 읽고 무엇을 해결했는지 한 줄로 정리",
+          "수식을 모두 따라 계산",
+          "공개 코드를 실행"
+        ],
+        "correctIndex": 0,
+        "explanation": "1회독은 10분 안에 큰 그림만, 수식과 코드는 필요할 때 3회독에서 봐요."
+      }
+    ]
+  },
+  {
+    "chapterId": "LLM_3_MODELS",
+    "questions": [
+      {
+        "question": "\"397B-A17B\"라는 표기의 뜻은?",
+        "options": [
+          "전체 397B 파라미터 중 토큰당 17B만 활성화되는 MoE 모델",
+          "397B 모델을 17번 학습했다",
+          "397B 중 17B를 삭제한 경량 모델"
+        ],
+        "correctIndex": 0,
+        "explanation": "MoE 모델은 전체 파라미터 중 일부 전문가만 활성화해요. 계산은 가볍지만 메모리에는 전체를 올려야 해요."
+      },
+      {
+        "question": "추론(Reasoning) 모델이 일반 모델보다 나은 경우는?",
+        "options": [
+          "대량의 짧은 문장 분류",
+          "수학·코딩·복잡한 분석",
+          "빠른 번역"
+        ],
+        "correctIndex": 1,
+        "explanation": "추론 모델은 느리고 비싸지만 생각하는 단계를 거쳐 복잡한 문제에 강해요."
+      },
+      {
+        "question": "모델명을 코드에 어떻게 다루는 게 좋을까요?",
+        "options": [
+          "코드 곳곳에 직접 적어 둔다",
+          "설정값으로 분리해 바꾸기 쉽게 한다",
+          "가장 최신 모델 이름을 자동으로 추측한다"
+        ],
+        "correctIndex": 1,
+        "explanation": "모델은 일정 기간 후 종료되니 설정값으로 분리해 두면 교체가 쉬워요."
+      }
+    ]
+  },
+  {
+    "chapterId": "LLM_4_PAPERS",
+    "questions": [
+      {
+        "question": "LoRA의 핵심 아이디어는?",
+        "options": [
+          "원래 가중치는 고정하고 작은 저랭크 행렬 A×B만 학습한다",
+          "모델 전체를 4비트로 바꿔 다시 학습한다",
+          "보상 모델 없이 선호도 데이터로 학습한다"
+        ],
+        "correctIndex": 0,
+        "explanation": "LoRA는 W는 그대로 두고 W + AB의 A, B만 학습해서 학습할 파라미터를 크게 줄여요. 4비트 양자화를 더한 게 QLoRA, 보상 모델 없이 선호도로 학습하는 게 DPO예요."
+      },
+      {
+        "question": "에이전트의 기본 구조인 \"생각과 행동을 번갈아 수행\"을 제안한 논문은?",
+        "options": [
+          "Chain-of-Thought",
+          "ReAct",
+          "Toolformer"
+        ],
+        "correctIndex": 1,
+        "explanation": "ReAct는 Thought → Action → Observation을 반복하는 구조로 에이전트의 기본이 됐어요."
+      },
+      {
+        "question": "RAG 입문용으로 먼저 읽기를 추천하는 논문은?",
+        "options": [
+          "GraphRAG",
+          "FlashAttention",
+          "RAG for LLMs: A Survey"
+        ],
+        "correctIndex": 2,
+        "explanation": "Naive → Advanced → Modular RAG 흐름을 한 번에 정리한 서베이라 입문용으로 좋아요."
+      }
+    ]
+  },
+  {
+    "chapterId": "ML_0_OVERVIEW",
+    "questions": [
+      {
+        "question": "랜덤 포레스트는 어떤 앙상블 방식인가요?",
+        "options": [
+          "보팅 — 서로 다른 종류의 모델이 투표",
+          "배깅 — 같은 종류의 트리를 데이터를 달리 뽑아 병렬로 학습",
+          "부스팅 — 이전 모델의 오류에 가중치를 두며 순차 학습"
+        ],
+        "correctIndex": 1,
+        "explanation": "랜덤 포레스트는 결정 트리 여러 개를 부트스트랩 샘플로 병렬 학습한 뒤 소프트 보팅하는 배깅 모델이에요."
+      },
+      {
+        "question": "회귀 모델 평가에서 1에 가까울수록 좋은 지표는?",
+        "options": [
+          "MSE",
+          "RMSE",
+          "R²"
+        ],
+        "correctIndex": 2,
+        "explanation": "MSE·RMSE는 작을수록 좋고, R²(결정계수)는 1에 가까울수록 모델이 데이터의 변동을 잘 설명해요."
+      },
+      {
+        "question": "사기 거래를 놓치면 큰일 나는 상황에서 가장 중요한 지표는?",
+        "options": [
+          "재현율",
+          "정밀도",
+          "정확도"
+        ],
+        "correctIndex": 0,
+        "explanation": "실제 양성(사기)을 놓치는 FN을 줄여야 하므로 재현율 TP/(TP+FN)이 중요해요."
+      }
+    ]
+  },
+  {
+    "chapterId": "ML_1_INTRO",
+    "questions": [
+      {
+        "question": "정답 데이터가 「합격/불합격」이면 분류일까 회귀일까?",
+        "options": [
+          "분류",
+          "회귀",
+          "군집"
+        ],
+        "correctIndex": 0,
+        "explanation": "합격/불합격은 범주형 데이터라서 분류예요. 집값처럼 연속적인 숫자를 맞히면 회귀예요."
+      },
+      {
+        "question": "쇼핑몰 고객을 비슷한 그룹으로 나누는 건 어떤 학습인가요?",
+        "options": [
+          "지도학습 - 분류",
+          "비지도학습 - 군집",
+          "강화학습"
+        ],
+        "correctIndex": 1,
+        "explanation": "정답 레이블 없이 비슷한 것끼리 묶으므로 비지도학습의 군집(클러스터링)이에요."
+      },
+      {
+        "question": "머신러닝 7과정에서 EDA 바로 다음 단계는?",
+        "options": [
+          "데이터 전처리",
+          "모델 선택 및 하이퍼파라미터 조정",
+          "평가"
+        ],
+        "correctIndex": 1,
+        "explanation": "문제 정의 → 데이터 수집 → 데이터 전처리 → EDA → 모델 선택·하이퍼파라미터 조정 → 학습 → 평가 순서예요."
+      },
+      {
+        "question": "predict()에는 무엇을 넣나요?",
+        "options": [
+          "학습용 문제와 정답 (X_train, y_train)",
+          "평가용 문제만 (X_test)",
+          "평가용 정답만 (y_test)"
+        ],
+        "correctIndex": 1,
+        "explanation": "fit(X_train, y_train)은 학습용 문제와 정답, predict(X_test)는 평가용 문제만 넣어요. 정답(y_test)은 예측과 비교할 때 써요."
+      }
+    ]
+  },
+  {
+    "chapterId": "ML_2_KNN",
+    "questions": [
+      {
+        "question": "train 정확도 99%, test 정확도 60%. 무슨 상태인가요?",
+        "options": [
+          "과대적합",
+          "과소적합",
+          "일반화가 잘 됨"
+        ],
+        "correctIndex": 0,
+        "explanation": "train에만 과도하게 맞춰져서 처음 보는 데이터에서 성능이 떨어진 과대적합이에요."
+      },
+      {
+        "question": "KNN에서 k를 1로 두면 어떤 위험이 커지나요?",
+        "options": [
+          "과대적합 — 노이즈에 민감해짐",
+          "과소적합 — 너무 단순해짐",
+          "예측이 항상 같은 값이 됨"
+        ],
+        "correctIndex": 0,
+        "explanation": "k가 작을수록 모델이 복잡해져서 노이즈 하나에도 결과가 바뀌는 과대적합 위험이 커요."
+      },
+      {
+        "question": "KNN 전에 스케일 조정이 필요한 이유는?",
+        "options": [
+          "결정 트리와 함께 쓰기 위해",
+          "거리로 이웃을 정하므로 단위가 큰 특성이 거리를 좌우하지 않게 하려고",
+          "k를 홀수로 만들기 위해"
+        ],
+        "correctIndex": 1,
+        "explanation": "예를 들어 연봉(수천만)과 나이(수십)를 그대로 쓰면 거리가 연봉에 거의 좌우돼요."
+      },
+      {
+        "question": "민코프스키 거리에서 p=1이면?",
+        "options": [
+          "맨해튼 거리",
+          "유클리드 거리",
+          "코사인 유사도"
+        ],
+        "correctIndex": 0,
+        "explanation": "p=1이면 절댓값의 합인 맨해튼 거리, p=2이면 유클리드 거리예요."
+      }
+    ]
+  },
+  {
+    "chapterId": "ML_3_TREE",
+    "questions": [
+      {
+        "question": "어떤 노드에 클래스가 한 종류만 있다면 지니 지수는?",
+        "options": [
+          "0",
+          "0.5",
+          "1"
+        ],
+        "correctIndex": 0,
+        "explanation": "완전히 순수한 노드라서 1 - 1² = 0이에요."
+      },
+      {
+        "question": "결정 트리의 과대적합을 줄이는 방법이 아닌 것은?",
+        "options": [
+          "max_depth를 줄이기",
+          "min_samples_leaf를 늘리기",
+          "스케일 조정(StandardScaler)하기"
+        ],
+        "correctIndex": 2,
+        "explanation": "결정 트리는 값의 크기 비교만 하므로 스케일 조정이 거의 영향을 주지 않아요. 깊이 제한·최소 샘플 수 같은 가지치기가 과대적합을 줄여요."
+      },
+      {
+        "question": "5-Fold 교차 검증에서 모델은 몇 번 학습되나요?",
+        "options": [
+          "1번",
+          "5번",
+          "10번"
+        ],
+        "correctIndex": 1,
+        "explanation": "매번 다른 Fold를 검증용으로 써서 5번 학습·평가하고 평균을 내요."
+      },
+      {
+        "question": "교차 검증의 가장 큰 단점은?",
+        "options": [
+          "데이터를 일부만 쓴다",
+          "학습·평가를 여러 번 해서 계산량이 많다",
+          "과대적합이 늘어난다"
+        ],
+        "correctIndex": 1,
+        "explanation": "모든 데이터를 활용하는 대신 k번 학습하므로 시간이 오래 걸려요."
+      }
+    ]
+  },
+  {
+    "chapterId": "ML_4_ENSEMBLE",
+    "questions": [
+      {
+        "question": "하드 보팅과 소프트 보팅의 차이로 옳은 것은?",
+        "options": [
+          "하드는 예측 클래스의 다수결, 소프트는 클래스별 확률의 평균",
+          "하드는 확률의 평균, 소프트는 다수결",
+          "하드는 같은 모델, 소프트는 다른 모델을 쓴다"
+        ],
+        "correctIndex": 0,
+        "explanation": "하드 보팅은 각 모델이 고른 클래스로 다수결, 소프트 보팅은 클래스별 확률을 평균해 가장 높은 클래스를 골라요."
+      },
+      {
+        "question": "XGBoost가 GBM보다 나은 점으로 짝지어진 것은?",
+        "options": [
+          "병렬 학습과 소프트 보팅",
+          "Early Stopping과 과대적합 방지 규제",
+          "스케일 조정 불필요와 시각화"
+        ],
+        "correctIndex": 1,
+        "explanation": "XGBoost는 GBM에 Early Stopping과 규제를 더해 학습이 빠르고 과대적합에 강해요."
+      },
+      {
+        "question": "params 후보가 3×3×3×3이고 cv=10이면 몇 번 학습하나요?",
+        "options": [
+          "81번",
+          "120번",
+          "810번"
+        ],
+        "correctIndex": 2,
+        "explanation": "81개 조합 × 10 Fold = 810번 학습해요."
+      },
+      {
+        "question": "부스팅의 특징은?",
+        "options": [
+          "각 모델이 서로 독립적으로 병렬 학습",
+          "이전 모델이 틀린 데이터에 가중치를 두고 순차 학습",
+          "서로 다른 종류의 모델이 투표"
+        ],
+        "correctIndex": 1,
+        "explanation": "부스팅은 연속 앙상블이라 앞 모델의 오류를 다음 모델이 보완해요."
+      }
+    ]
+  },
+  {
+    "chapterId": "ML_5_LINEAR_REGRESSION",
+    "questions": [
+      {
+        "question": "선형 회귀가 찾으려는 두 값은?",
+        "options": [
+          "가중치 w와 편향 b",
+          "학습률과 반복 횟수",
+          "정밀도와 재현율"
+        ],
+        "correctIndex": 0,
+        "explanation": "MSE를 최소로 만드는 기울기 w와 절편 b를 찾는 게 선형 회귀의 목표예요."
+      },
+      {
+        "question": "MSE에서 오차를 제곱하는 이유가 아닌 것은?",
+        "options": [
+          "부호를 없애려고",
+          "크게 틀릴수록 큰 패널티를 주려고",
+          "오차를 0~1 사이 확률로 바꾸려고"
+        ],
+        "correctIndex": 2,
+        "explanation": "0~1 확률로 바꾸는 건 로지스틱 회귀의 시그모이드예요. 제곱은 부호 제거, 큰 오차 강조, 쉬운 미분 때문이에요."
+      },
+      {
+        "question": "학습률을 너무 크게 하면?",
+        "options": [
+          "학습이 아주 느려진다",
+          "최저점을 지나쳐 진동하거나 발산한다",
+          "항상 더 빨리 최저점에 도착한다"
+        ],
+        "correctIndex": 1,
+        "explanation": "한 번에 너무 멀리 움직여 최저점을 건너뛰고, 심하면 값이 점점 커져 발산해요."
+      },
+      {
+        "question": "쓸모없는 특성을 걸러 내고 싶다면 L1, L2 중 무엇?",
+        "options": [
+          "L1(Lasso)",
+          "L2(Ridge)"
+        ],
+        "correctIndex": 0,
+        "explanation": "L1은 불필요한 가중치를 정확히 0으로 만들어 특성 선택 효과가 있어요."
+      }
+    ]
+  },
+  {
+    "chapterId": "ML_6_CLASSIFICATION",
+    "questions": [
+      {
+        "question": "시그모이드 함수의 역할은?",
+        "options": [
+          "선형함수 결과를 0~1 사이 확률로 바꾼다",
+          "오차를 제곱해서 부호를 없앤다",
+          "마진을 최대화한다"
+        ],
+        "correctIndex": 0,
+        "explanation": "시그모이드는 어떤 실수든 0과 1 사이 값으로 바꿔서 \"양성일 확률\"로 읽게 해 줘요."
+      },
+      {
+        "question": "TP=40, FP=10, FN=20일 때 정밀도와 재현율은?",
+        "options": [
+          "정밀도 0.8, 재현율 약 0.67",
+          "정밀도 약 0.67, 재현율 0.8",
+          "둘 다 0.8"
+        ],
+        "correctIndex": 0,
+        "explanation": "정밀도 = 40/(40+10) = 0.8, 재현율 = 40/(40+20) ≈ 0.67이에요."
+      },
+      {
+        "question": "정상 메일을 스팸으로 잘못 보내면 큰일인 스팸 필터에서 중요한 지표는?",
+        "options": [
+          "재현율",
+          "정밀도",
+          "정확도"
+        ],
+        "correctIndex": 1,
+        "explanation": "음성(정상 메일)을 양성(스팸)으로 잘못 잡는 FP를 줄여야 하므로 정밀도가 중요해요."
+      },
+      {
+        "question": "로지스틱 회귀는 어떤 문제를 푸는 모델인가요?",
+        "options": [
+          "회귀",
+          "분류",
+          "군집"
+        ],
+        "correctIndex": 1,
+        "explanation": "이름에 회귀가 들어가지만 시그모이드 확률로 클래스를 고르는 분류 모델이에요."
       }
     ]
   },
