@@ -11,7 +11,7 @@
 // routing table something tests can assert on directly.
 import type { DocCategory } from '../data/docs';
 
-export type ViewName = 'dashboard' | 'problems' | 'sandbox' | 'docs' | 'board' | 'changelog' | 'contest';
+export type ViewName = 'dashboard' | 'problems' | 'sandbox' | 'music' | 'docs' | 'board' | 'changelog' | 'contest';
 
 export interface Route {
   view: ViewName;
@@ -28,6 +28,7 @@ export interface Route {
 const VIEW_SEGMENTS: Record<Exclude<ViewName, 'dashboard'>, true> = {
   problems: true,
   sandbox: true,
+  music: true,
   docs: true,
   board: true,
   changelog: true,

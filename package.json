@@ -31,6 +31,7 @@
     "build:alt": "node scripts/build-alt.mjs",
     "check:alt": "node scripts/build-alt.mjs --check",
     "verify:alt": "node scripts/verify-alt.mjs",
+    "verify:music": "node scripts/verify-music.mjs",
     "check:site": "node scripts/build-site.mjs --check",
     "verify:routing": "node scripts/verify-routing.mjs",
     "verify:web": "node scripts/verify-web-checks.mjs",

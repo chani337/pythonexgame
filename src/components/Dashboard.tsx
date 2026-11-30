@@ -10,6 +10,7 @@ import WinterChallengeCard from './WinterChallengeCard';
 import ContestBoard from './ContestBoard';
 import ChristmasTree from './ChristmasTree';
 import LevelCard from './LevelCard';
+import CodePet from './CodePet';
 import { levelFor, nextTier, tierFor, totalXp } from '../utils/levels';
 import { nameStyle, titleById } from '../utils/cosmetics';
 import { triviaItems } from '../data/trivia';
@@ -754,6 +755,9 @@ export default function Dashboard({
 
           {/* 모두의 트리, Dec 21–25 only */}
           <ChristmasTree solvedIds={solvedIds} onSelectProblem={onSelectProblem} onNavigateToProblems={() => onNavigateToProblems()} />
+
+          {/* 코딩 펫: grows with solves, hungry when you stop */}
+          <CodePet problems={problems} solvedIds={solvedIds} onSelectProblem={onSelectProblem} />
 
           <InstallAppBanner />
 

@@ -17,6 +17,7 @@ const Dashboard = lazyWithReload(() => import('./components/Dashboard'));
 const ProblemList = lazyWithReload(() => import('./components/ProblemList'));
 const ProblemWorkspace = lazyWithReload(() => import('./components/ProblemWorkspace'));
 const Sandbox = lazyWithReload(() => import('./components/Sandbox'));
+const CodeMusic = lazyWithReload(() => import('./components/CodeMusic'));
 const DocsViewer = lazyWithReload(() => import('./components/DocsViewer'));
 const Board = lazyWithReload(() => import('./components/Board'));
 const Changelog = lazyWithReload(() => import('./components/Changelog'));
@@ -229,6 +230,7 @@ print("변환 리스트:", result)
     const problemLanguage = selectedProblem?.language || (selectedProblem ? 'python' : undefined);
     const needsPyodide =
       ((currentView === 'sandbox' || currentView === 'docs') && !!user) ||
+      currentView === 'music' ||
       (!!selectedProblem && !['js', 'html', 'css'].includes(problemLanguage!));
     if (needsPyodide) setPyodideNeeded(true);
   }, [currentView, selectedProblem, user]);
@@ -566,6 +568,8 @@ print("변환 리스트:", result)
               onLogin={() => setAuthModalOpen(true)}
             />
           )
+        ) : currentView === 'music' ? (
+          <CodeMusic runPythonCode={runCode} isPyodideLoading={isPyodideLoading} />
         ) : currentView === 'docs' ? (
           user ? (
             <DocsViewer

@@ -6,7 +6,7 @@ import { parsePath, buildPath, staticPaths, routeForState, nextHistoryAction } f
 import type { Route, ViewName } from '../src/lib/routes';
 import { problems } from '../src/data/problems';
 
-const VIEWS: ViewName[] = ['dashboard', 'problems', 'sandbox', 'docs', 'board', 'changelog', 'contest'];
+const VIEWS: ViewName[] = ['dashboard', 'problems', 'sandbox', 'music', 'docs', 'board', 'changelog', 'contest'];
 
 describe('parsePath', () => {
   it('루트는 대시보드다', () => {
@@ -17,6 +17,7 @@ describe('parsePath', () => {
   it('각 화면의 경로를 읽는다', () => {
     expect(parsePath('/problems')).toEqual({ view: 'problems' });
     expect(parsePath('/sandbox')).toEqual({ view: 'sandbox' });
+    expect(parsePath('/music')).toEqual({ view: 'music' });
     expect(parsePath('/docs')).toEqual({ view: 'docs' });
     expect(parsePath('/board')).toEqual({ view: 'board' });
     expect(parsePath('/changelog')).toEqual({ view: 'changelog' });
