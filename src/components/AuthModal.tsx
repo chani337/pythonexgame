@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X, LogIn, UserPlus, Lock, Mail, User, AlertCircle, Database, MonitorSmartphone } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { authErrorKo } from '../utils/authErrors';
 
 export default function AuthModal() {
   const { authModalOpen, setAuthModalOpen, authModalMode, signIn, signUp, signInWithGoogle, isConfigured } = useAuth();
@@ -9,6 +10,7 @@ export default function AuthModal() {
   const [password, setPassword] = useState<string>('');
   const [displayName, setDisplayName] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   // Shared/public computer: keeps the session in sessionStorage so closing
   // the tab ends it. Default off -- the common case is a personal device, and
@@ -21,6 +23,7 @@ export default function AuthModal() {
     if (authModalOpen) {
       setIsSignUp(authModalMode === 'signup');
       setErrorMsg(null);
+      setInfoMsg(null);
     }
   }, [authModalOpen, authModalMode]);
 
@@ -28,15 +31,17 @@ export default function AuthModal() {
 
   const handleGoogleSignIn = async () => {
     setErrorMsg(null);
+    setInfoMsg(null);
     const res = await signInWithGoogle(sharedComputer);
     if (res.error) {
-      setErrorMsg(res.error.message);
+      setErrorMsg(authErrorKo(res.error.message));
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setInfoMsg(null);
     setLoading(true);
 
     try {
@@ -48,14 +53,18 @@ export default function AuthModal() {
         }
         const res = await signUp(email, password, displayName, sharedComputer);
         if (res.error) {
-          setErrorMsg(res.error.message);
+          setErrorMsg(authErrorKo(res.error.message));
+        } else if (res.needsConfirm) {
+          // Closing here used to look like a successful sign-up that then
+          // didn't log in -- say what's actually needed.
+          setInfoMsg(`${email} 로 인증 메일을 보냈어요. 메일(스팸함도 확인)의 링크를 누른 뒤 로그인해 주세요.`);
         } else {
           setAuthModalOpen(false);
         }
       } else {
         const res = await signIn(email, password, sharedComputer);
         if (res.error) {
-          setErrorMsg(res.error.message === 'Invalid login credentials' ? '이메일 또는 비밀번호가 올바르지 않습니다.' : res.error.message);
+          setErrorMsg(authErrorKo(res.error.message));
         } else {
           setAuthModalOpen(false);
         }
@@ -169,6 +178,27 @@ export default function AuthModal() {
           >
             <AlertCircle size={14} />
             {errorMsg}
+          </div>
+        )}
+
+        {infoMsg && (
+          <div
+            role="status"
+            style={{
+              background: '#eef9f1',
+              border: '1px solid #1a7f37',
+              padding: '0.75rem',
+              fontSize: '0.78rem',
+              color: '#1a7f37',
+              marginBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              lineHeight: 1.5,
+            }}
+          >
+            <Mail size={14} style={{ flexShrink: 0 }} />
+            {infoMsg}
           </div>
         )}
 
@@ -343,6 +373,7 @@ export default function AuthModal() {
             onClick={() => {
               setIsSignUp(!isSignUp);
               setErrorMsg(null);
+              setInfoMsg(null);
             }}
             style={{
               background: 'transparent',

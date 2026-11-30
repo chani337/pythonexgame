@@ -206,7 +206,8 @@ interface AuthContextType {
   leaderboard: LeaderboardUser[];
   refreshLeaderboard: () => Promise<void>;
   recentActivity: ActivityEvent[];
-  signUp: (email: string, password: string, displayName: string, sharedComputer?: boolean) => Promise<{ error: any }>;
+  /** needsConfirm: the account exists but has no session until the emailed link is clicked. */
+  signUp: (email: string, password: string, displayName: string, sharedComputer?: boolean) => Promise<{ error: any; needsConfirm?: boolean }>;
   signIn: (email: string, password: string, sharedComputer?: boolean) => Promise<{ error: any }>;
   signInWithGoogle: (sharedComputer?: boolean) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
@@ -899,7 +900,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
 
-    if (!res.error && res.data.user) {
+    if (res.error) return { error: res.error };
+    // An address that's already registered comes back as a user with no
+    // identities (Supabase hides which addresses exist) -- and no email is sent.
+    if (res.data.user && res.data.user.identities?.length === 0) {
+      return { error: { message: 'User already registered' } };
+    }
+    // With "Confirm email" on there is no session yet: the on_auth_user_created
+    // trigger has made the profile, and the student has to click the link.
+    if (!res.data.session) return { error: null, needsConfirm: true };
+    if (res.data.user) {
       // Create profile row
       await supabase.from('profiles').upsert({
         id: res.data.user.id,
@@ -909,7 +919,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       refreshLeaderboard();
     }
-    return { error: res.error };
+    return { error: null };
   };
 
   const signIn = async (email: string, password: string, sharedComputer = false) => {
