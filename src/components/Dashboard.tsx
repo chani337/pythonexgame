@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Home, Trophy, TrendingUp, BookOpen, ChevronRight, Edit3, Shuffle, Lightbulb, Megaphone, Users, Activity, ExternalLink, Copy, Check, LogIn, UserPlus, UserCheck, Smartphone, X } from 'lucide-react';
+import { Home, Gift, Trophy, TrendingUp, BookOpen, ChevronRight, Edit3, Shuffle, Lightbulb, Megaphone, Users, Activity, ExternalLink, Copy, Check, LogIn, UserPlus, UserCheck, Smartphone, X } from 'lucide-react';
 import type { Problem } from '../data/problems';
 import { useAuth } from '../contexts/AuthContext';
 import type { LeaderboardUser } from '../contexts/AuthContext';
@@ -16,6 +16,8 @@ import { nameStyle, titleById } from '../utils/cosmetics';
 import { triviaItems } from '../data/trivia';
 import { changelogEntries } from '../data/changelog';
 import { isRunningAsApp, openInstallGuide } from '../utils/installApp';
+import { challengeYear } from '../utils/winterEvent';
+import { treeYear } from '../utils/christmasTree';
 
 type RankingMode = 'all' | 'week' | 'python' | 'pylib' | 'sql' | 'java' | 'js' | 'c' | 'html' | 'css' | 'algorithm';
 
@@ -159,12 +161,14 @@ const LANDING_SITE_URL = 'https://pyquests-site.vercel.app';
 // chat or a class handout -- and selecting it out of the address bar of a new
 // tab is more work than it sounds.
 // The dashboard used to be one five-screen scroll of fourteen cards. It is
-// split three ways now: 홈 for what to do next, 내 성장 for progress and
+// split four ways now: 홈 for what to do next, 이벤트 for the pet and the
+// seasonal things (12월 챌린지, 모두의 트리), 내 성장 for progress and
 // rewards, 랭킹 on its own. The last tab is remembered per browser.
-type DashboardTab = 'home' | 'growth' | 'ranking';
+type DashboardTab = 'home' | 'event' | 'growth' | 'ranking';
 const DASHBOARD_TAB_KEY = 'pyquests_dashboard_tab';
 const DASHBOARD_TABS: { id: DashboardTab; label: string; icon: typeof Home }[] = [
   { id: 'home', label: '홈', icon: Home },
+  { id: 'event', label: '이벤트', icon: Gift },
   { id: 'growth', label: '내 성장', icon: TrendingUp },
   { id: 'ranking', label: '랭킹', icon: Trophy },
 ];
@@ -262,7 +266,13 @@ function InstallAppBanner() {
   );
 }
 
+/** A seasonal event (12월 챌린지 or 모두의 트리) is showing on 이벤트 right now. */
+function seasonalEventOn(now: Date = new Date()): boolean {
+  return challengeYear(now) !== null || treeYear(now) !== null;
+}
+
 function DashboardTabBar({ tab, onChange }: { tab: DashboardTab; onChange: (tab: DashboardTab) => void }) {
+  const eventOn = seasonalEventOn();
   return (
     <div style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', gap: '0.5rem' }}>
     <div role="tablist" style={{ display: 'flex', gap: '0.25rem', flexShrink: 0 }}>
@@ -292,6 +302,7 @@ function DashboardTabBar({ tab, onChange }: { tab: DashboardTab; onChange: (tab:
           >
             <Icon size={16} />
             {label}
+            {id === 'event' && eventOn && <span className="dash-tab-dot" aria-label="진행 중" />}
           </button>
         );
       })}
@@ -555,6 +566,9 @@ export default function Dashboard({
 
   // Determine next recommended problem
   const nextProblem = problems.find((p) => !solvedIds.includes(p.id));
+  // Logged in and past the first problem: greet by name instead of pitching the site.
+  const returning = !!user && !isMasterAdmin && solvedCount > 0;
+  const myName = profile?.display_name || user?.email?.split('@')[0] || '러너';
 
   // Scope badge counting to a single language so adding SQL/Java problems doesn't
   // silently inflate Python-named badges (or vice versa). Problems without an
@@ -753,13 +767,6 @@ export default function Dashboard({
           {/* 과정 대항전: open to everyone, at the very top while one is on. */}
           <ContestBoard onOpenClassView={() => onNavigateToContest?.()} />
 
-          {/* 모두의 트리, Dec 21–25 only */}
-          <ChristmasTree solvedIds={solvedIds} onSelectProblem={onSelectProblem} onNavigateToProblems={() => onNavigateToProblems()} />
-
-          {/* 코딩 펫: grows with solves, hungry when you stop */}
-          <CodePet problems={problems} solvedIds={solvedIds} onSelectProblem={onSelectProblem} />
-
-          <InstallAppBanner />
 
           {/* Changelog Callout -- first thing on the dashboard so users landing
               on the home screen know an update log exists at all, not just
@@ -799,11 +806,12 @@ export default function Dashboard({
             </button>
           )}
 
-          {/* Welcome Banner */}
+          {/* Welcome Banner. Someone who has started gets their name, where they
+              stand and a way straight back in; the pitch is for newcomers. */}
           <div
             className="glass-card"
             style={{
-              padding: '2.5rem',
+              padding: returning ? '1.5rem 1.75rem' : '2.5rem',
               borderRadius: '0px',
               background: isMasterAdmin ? 'linear-gradient(135deg, #fffcf0 0%, #f4f4f6 100%)' : '#ffffff',
               border: isMasterAdmin ? '1px solid #a66908' : '1px solid var(--border-subtle)',
@@ -840,12 +848,14 @@ export default function Dashboard({
                   letterSpacing: '0.02em',
                 }}
               >
-                {isMasterAdmin ? '안녕하세요, 차니 마스터님! 👑' : '안녕하세요, 러너님!'}
+                {isMasterAdmin ? '안녕하세요, 차니 마스터님! 👑' : returning ? `안녕하세요, ${myName}님!` : '안녕하세요, 러너님!'}
               </h2>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', maxWidth: '580px', lineHeight: '1.6' }}>
                 {isMasterAdmin
                   ? `${user?.email ?? '관리자'} 관리자 전용 모드입니다. 아래 버튼을 눌러 모든 문제 클리어 및 뱃지 전체 해금을 1초 만에 실행하실 수 있습니다.`
-                  : '기초부터 차근차근 고급 개념까지! PyQuests와 함께 다양한 프로그래밍 언어를 브라우저에서 직접 실행하며 코딩 마스터 지름길을 걸어보세요.'}
+                  : returning
+                    ? `${streak > 0 ? `🔥 ${streak}일 연속 학습 중이에요.` : '오늘 한 문제로 연속 학습을 시작해 보세요.'} 지금까지 ${solvedCount}문제를 풀었어요.`
+                    : '기초부터 차근차근 고급 개념까지! PyQuests와 함께 다양한 프로그래밍 언어를 브라우저에서 직접 실행하며 코딩 마스터 지름길을 걸어보세요.'}
               </p>
             </div>
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
@@ -872,16 +882,31 @@ export default function Dashboard({
                   {isMasterAdmin ? '👑 마스터 모드: 모든 문제 풀기 & 뱃지 해금' : '⚡ 모든 문제 풀기 & 뱃지 전체 해금'}
                 </button>
               )}
-              <button className="btn-primary" onClick={() => onNavigateToProblems()}>
-                <BookOpen size={15} />
-                학습 시작하기
-                <ChevronRight size={14} />
-              </button>
+              {returning && nextProblem ? (
+                <button className="btn-primary" onClick={() => onSelectProblem(nextProblem)}>
+                  <BookOpen size={15} />
+                  이어서 풀기
+                  <ChevronRight size={14} />
+                </button>
+              ) : (
+                <button className="btn-primary" onClick={() => onNavigateToProblems()}>
+                  <BookOpen size={15} />
+                  학습 시작하기
+                  <ChevronRight size={14} />
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Winter event: 12월 연속 학습 챌린지 (hidden outside the event window) */}
-          <WinterChallengeCard onNavigateToBoard={onNavigateToBoard} />
+          {/* The pet and the seasonal events live on 이벤트; this points there. */}
+          <button type="button" className="dash-event-strip" onClick={() => selectTab('event')}>
+            <span className="dash-event-strip-icon">🎁</span>
+            <span className="dash-event-strip-text">
+              <b>이벤트</b>
+              {seasonalEventOn() ? ' · 12월 연속 학습 챌린지 진행 중' : ''} · 코딩 펫 「비트」에게 밥 주기
+            </span>
+            <span className="dash-event-strip-go">보러 가기 →</span>
+          </button>
 
           {/* Admin Stats (관리자 전용) */}
           {isMasterAdmin && (
@@ -1069,6 +1094,7 @@ export default function Dashboard({
               something to show), so it reads as a permanent fixture rather than
               a transient toast that flashes and disappears. Rotates through the
               last few solves when there's more than one. */}
+          {currentActivity && (
           <div
             className="glass-card"
             style={{
@@ -1092,16 +1118,13 @@ export default function Dashboard({
                 whiteSpace: 'nowrap',
               }}
             >
-              {currentActivity ? (
-                <>
-                  <strong>{currentActivity.displayName}</strong>님이 방금{' '}
-                  <strong>'{currentActivity.problemTitle}'</strong> 문제를 풀었어요!
-                </>
-              ) : (
-                <span style={{ color: 'var(--text-secondary)' }}>아직 오늘의 풀이 소식이 없어요. 첫 번째로 풀어보세요!</span>
-              )}
+              <strong>{currentActivity.displayName}</strong>님이 방금{' '}
+              <strong>'{currentActivity.problemTitle}'</strong> 문제를 풀었어요!
             </p>
           </div>
+          )}
+
+          <InstallAppBanner />
 
           {/* Extras, kept small at the bottom */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
@@ -1166,6 +1189,23 @@ export default function Dashboard({
             <LandingSiteCard />
 
           </div>
+        </>
+      )}
+
+      {tab === 'event' && (
+        <>
+          {/* 모두의 트리, Dec 21–25 only */}
+          <ChristmasTree solvedIds={solvedIds} onSelectProblem={onSelectProblem} onNavigateToProblems={() => onNavigateToProblems()} />
+
+          {/* 코딩 펫: grows with solves, hungry when you stop */}
+          <CodePet problems={problems} solvedIds={solvedIds} onSelectProblem={onSelectProblem} />
+
+          {/* 12월 연속 학습 챌린지 (hidden outside the event window) */}
+          <WinterChallengeCard onNavigateToBoard={onNavigateToBoard} />
+
+          {!seasonalEventOn() && (
+            <p className="dash-event-empty">지금 진행 중인 시즌 이벤트는 없어요. 새 이벤트가 열리면 여기에 나와요.</p>
+          )}
         </>
       )}
 

@@ -1718,3 +1718,48 @@ html.dark-mode .code-music-roll {
   filter: invert(1) hue-rotate(180deg);
 }
 .code-music-result > span { flex: 1 1 200px; }
+
+/* Dashboard 이벤트 tab */
+.dash-tab-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: -0.2rem;
+  margin-top: -0.6rem;
+  background: #e5484d;
+  border-radius: 50%;
+}
+.dash-event-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  background: #fff7f0;
+  border: 1px solid #f3d2b8;
+  cursor: pointer;
+  text-align: left;
+}
+.dash-event-strip-icon { font-size: 1.1rem; flex-shrink: 0; }
+.dash-event-strip-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: #1a1a1a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-event-strip-go {
+  flex-shrink: 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #c2410c;
+}
+.dash-event-empty {
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  border: 1px dashed var(--border-subtle);
+}
