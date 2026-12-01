@@ -1,8 +1,16 @@
-// Original PyQuests pixel-avatar dress-up wardrobe & XP shop.
-// Spending XP here deducts only from the student's spendable "코디 XP" balance
-// (earnedXp - spentXp), so leaderboard ranking, level, and tier XP are never reduced.
+// PyQuests 100% original 2D chibi character wardrobe & XP shop.
+// Spending XP here deducts only from spendable "코디 XP" (earnedXp - spentXp),
+// so leaderboard ranking, level, and tier XP are never reduced.
 
 export type WardrobeSlot = 'outfit' | 'hat' | 'hair' | 'face' | 'hand' | 'bg';
+
+export interface OverlayPlacement {
+  cx: number; // % from left
+  cy: number; // % from top
+  w: number;  // % width of stage
+  rot?: number; // degrees
+  scaleX?: number;
+}
 
 export interface WardrobeItem {
   id: string;
@@ -11,8 +19,17 @@ export interface WardrobeItem {
   icon: string;
   price: number;
   desc: string;
-  /** Primary preview accent color for the shop swatch. */
   accent: string;
+  /** Path under /public for the shop card thumbnail (and base sprite for outfits). */
+  image?: string;
+  /** Optional separate transparent image when worn on the character (e.g. translucent lenses). */
+  wearImage?: string;
+  /** Layer anchor on the square character stage for non-outfit overlays. */
+  placement?: OverlayPlacement;
+  /** CSS background string for bg slot items. */
+  bgStyle?: string;
+  /** True for dark backgrounds so light sparkles look crisp. */
+  darkBg?: boolean;
 }
 
 export interface WardrobeSlotMeta {
@@ -32,51 +49,275 @@ export const WARDROBE_SLOTS: WardrobeSlotMeta[] = [
 
 export const WARDROBE_ITEMS: WardrobeItem[] = [
   // 👕 의상 (outfit)
-  { id: 'outfit_white_tee', slot: 'outfit', name: '기본 화이트 티', icon: '👕', price: 0, desc: '깔끔한 코딩 입문자 티셔츠', accent: '#e9ecef' },
-  { id: 'outfit_hoodie', slot: 'outfit', name: '편안한 그레이 후드', icon: '🧥', price: 40, desc: '밤샘 코딩의 정석 포근한 후드티', accent: '#868e96' },
-  { id: 'outfit_campus', slot: 'outfit', name: '단정한 캠퍼스 셔츠', icon: '👔', price: 80, desc: '빨간 넥타이가 포인트인 셔츠', accent: '#4dabf7' },
-  { id: 'outfit_frog', slot: 'outfit', name: '개구리 우비 파카', icon: '🐸', price: 130, desc: '비 오는 날도 상큼한 연두 파카', accent: '#69db7c' },
-  { id: 'outfit_wizard', slot: 'outfit', name: '별빛 코드 로브', icon: '🔮', price: 220, desc: '알고리즘 마법사의 보라색 망토', accent: '#9775fa' },
-  { id: 'outfit_space', slot: 'outfit', name: '우주비행사 슈트', icon: '🚀', price: 350, desc: '무한한 코드 우주를 항해하는 슈트', accent: '#3bc9db' },
-  { id: 'outfit_cyber', slot: 'outfit', name: '네온 사이버 아머', icon: '🛡️', price: 600, desc: '전설의 풀스택 개발자 네온 갑옷', accent: '#f06595' },
+  {
+    id: 'outfit_white_tee',
+    slot: 'outfit',
+    name: '기본 화이트 티',
+    icon: '👕',
+    price: 0,
+    desc: '깔끔한 기본 티셔츠와 하늘색 반바지',
+    accent: '#eef3f8',
+    image: '/avatar/outfits/base.webp',
+  },
+  {
+    id: 'outfit_hoodie',
+    slot: 'outfit',
+    name: '그레이 후드 세트',
+    icon: '🧥',
+    price: 40,
+    desc: '밤샘 코딩의 정석, 포근한 오버핏 후드티',
+    accent: '#e9ecef',
+    image: '/avatar/outfits/hoodie.webp',
+  },
+  {
+    id: 'outfit_campus',
+    slot: 'outfit',
+    name: '캠퍼스 프레피 세트',
+    icon: '👔',
+    price: 80,
+    desc: '베이지 니트 조끼와 빨간 리본이 포인트',
+    accent: '#fff4e6',
+    image: '/avatar/outfits/campus.webp',
+  },
+  {
+    id: 'outfit_frog',
+    slot: 'outfit',
+    name: '말랑 개구리 우비',
+    icon: '🐸',
+    price: 150,
+    desc: '비 오는 날도 상큼한 민트 개구리 파카와 노란 장화',
+    accent: '#ebfbee',
+    image: '/avatar/outfits/frog.webp',
+  },
+  {
+    id: 'outfit_wizard',
+    slot: 'outfit',
+    name: '별빛 알고리즘 마법사',
+    icon: '🔮',
+    price: 250,
+    desc: '별과 달이 수놓인 라벤더 마법사 로브와 모자',
+    accent: '#f3f0ff',
+    image: '/avatar/outfits/wizard.webp',
+  },
+  {
+    id: 'outfit_space',
+    slot: 'outfit',
+    name: '파스텔 우주비행사',
+    icon: '🚀',
+    price: 400,
+    desc: '무한한 코드 우주를 탐험하는 귀여운 우주복',
+    accent: '#e7f5ff',
+    image: '/avatar/outfits/space.webp',
+  },
+  {
+    id: 'outfit_cyber',
+    slot: 'outfit',
+    name: '네온 사이버 코더',
+    icon: '🕶️',
+    price: 650,
+    desc: '홀로그램 바이저와 네온 라인 풀스택 재킷',
+    accent: '#ede9fe',
+    image: '/avatar/outfits/cyber.webp',
+  },
 
   // 🎩 모자 / 머리장식 (hat)
-  { id: 'hat_none', slot: 'hat', name: '모자 벗기', icon: '✖️', price: 0, desc: '머리 장식 없음', accent: '#dee2e6' },
-  { id: 'hat_sprout', slot: 'hat', name: '새싹 머리핀', icon: '🌱', price: 30, desc: '무럭무럭 자라는 코딩 새싹', accent: '#51cf66' },
-  { id: 'hat_cap', slot: 'hat', name: '코더 볼캡', icon: '🧢', price: 60, desc: '힙하게 눌러 쓰는 네이비 캡', accent: '#339af0' },
-  { id: 'hat_cat', slot: 'hat', name: '고양이 귀 머리띠', icon: '🐱', price: 100, desc: '귀여움 +100% 말랑 고양이 귀', accent: '#ff8787' },
-  { id: 'hat_headset', slot: 'hat', name: '스튜디오 헤드셋', icon: '🎧', price: 150, desc: '코딩 음악과 함께하는 집중 모드', accent: '#5c7cfa' },
-  { id: 'hat_wizard', slot: 'hat', name: '별빛 뾰족모자', icon: '🧙', price: 250, desc: '버그를 한 방에 없애는 마법 모자', accent: '#845ef7' },
-  { id: 'hat_crown', slot: 'hat', name: '황금 코더 왕관', icon: '👑', price: 500, desc: '반짝반짝 빛나는 명예의 황금 왕관', accent: '#fcc419' },
+  { id: 'hat_none', slot: 'hat', name: '모자 벗기', icon: '✖️', price: 0, desc: '머리 장식 없음', accent: '#f4f4f6' },
+  {
+    id: 'hat_sprout',
+    slot: 'hat',
+    name: '새싹 머리핀',
+    icon: '🌱',
+    price: 30,
+    desc: '무럭무럭 자라는 코딩 새싹 핀',
+    accent: '#ebfbee',
+    image: '/avatar/items/hat_sprout.webp',
+    placement: { cx: 50, cy: 17.5, w: 22.5 },
+  },
+  {
+    id: 'hat_cap',
+    slot: 'hat',
+    name: '하트 코더 볼캡',
+    icon: '🧢',
+    price: 70,
+    desc: '픽셀 하트가 포인트인 네이비 볼캡',
+    accent: '#e7f5ff',
+    image: '/avatar/items/hat_cap.webp',
+    placement: { cx: 49.5, cy: 21.2, w: 40.5, rot: -4 },
+  },
+  {
+    id: 'hat_headset',
+    slot: 'hat',
+    name: '고양이 귀 헤드셋',
+    icon: '🎧',
+    price: 160,
+    desc: '코딩 음악과 함께하는 파스텔 고양이 헤드셋',
+    accent: '#fff0f6',
+    image: '/avatar/items/hat_headset.webp',
+    placement: { cx: 50, cy: 31.5, w: 53, scaleX: 1.15 },
+  },
+  {
+    id: 'hat_crown',
+    slot: 'hat',
+    name: '보석 황금 왕관',
+    icon: '👑',
+    price: 500,
+    desc: '반짝반짝 빛나는 명예의 황금 왕관',
+    accent: '#fff9db',
+    image: '/avatar/items/hat_crown.webp',
+    placement: { cx: 50, cy: 17.5, w: 27.5 },
+  },
 
   // 💇 헤어 (hair)
-  { id: 'hair_brown', slot: 'hair', name: '밤색 단발', icon: '🤎', price: 0, desc: '따뜻한 기본 밤색 헤어', accent: '#8d5524' },
-  { id: 'hair_black', slot: 'hair', name: '까망 숏컷', icon: '🖤', price: 0, desc: '단정한 블랙 숏컷', accent: '#2b2d42' },
-  { id: 'hair_pink', slot: 'hair', name: '딸기 밀크 핑크', icon: '🩷', price: 40, desc: '달콤한 파스텔 핑크 헤어', accent: '#ff8fab' },
-  { id: 'hair_mint', slot: 'hair', name: '민트 초코 웨이브', icon: '🩵', price: 60, desc: '상쾌한 민트빛 풍성 헤어', accent: '#63e6be' },
-  { id: 'hair_gold', slot: 'hair', name: '햇살 골드 웨이브', icon: '💛', price: 100, desc: '화사하게 빛나는 금발 헤어', accent: '#ffd43b' },
-  { id: 'hair_galaxy', slot: 'hair', name: '은하수 보라 롱', icon: '💜', price: 160, desc: '신비로운 라벤더 투톤 롱헤어', accent: '#b197fc' },
+  { id: 'hair_default', slot: 'hair', name: '기본 밤색 단발', icon: '🤎', price: 0, desc: '따뜻한 기본 밤색 단발 헤어', accent: '#f6ede4' },
+  {
+    id: 'hair_pink',
+    slot: 'hair',
+    name: '딸기 핑크 웨이브',
+    icon: '🩷',
+    price: 100,
+    desc: '사랑스러운 파스텔 핑크 웨이브 헤어',
+    accent: '#fff0f6',
+    image: '/avatar/items/hair_pink.webp',
+    placement: { cx: 50, cy: 39.8, w: 55.5 },
+  },
 
-  // 👓 얼굴 / 안경 (face)
-  { id: 'face_none', slot: 'face', name: '기본 얼굴', icon: '😊', price: 0, desc: '꾸밈없는 맑은 표정', accent: '#dee2e6' },
-  { id: 'face_blush', slot: 'face', name: '복숭아 볼터치', icon: '🍑', price: 20, desc: '수줍게 발그레한 복숭아 볼', accent: '#ffa8a8' },
-  { id: 'face_glasses', slot: 'face', name: '동글이 코딩 안경', icon: '🤓', price: 50, desc: '똑똑해 보이는 블루라이트 안경', accent: '#495057' },
-  { id: 'face_sunglasses', slot: 'face', name: '픽셀 선글라스', icon: '😎', price: 120, desc: '원트 통과 후 쓰는 쿨한 선글라스', accent: '#212529' },
-  { id: 'face_stars', slot: 'face', name: '별빛 반짝이 스티커', icon: '✨', price: 200, desc: '볼 옆에서 반짝이는 요정 별빛', accent: '#fcc419' },
+  // 👓 얼굴 (face)
+  { id: 'face_none', slot: 'face', name: '기본 표정', icon: '😊', price: 0, desc: '꾸밈없는 맑은 얼굴', accent: '#f4f4f6' },
+  {
+    id: 'face_blush',
+    slot: 'face',
+    name: '복숭아 별 볼터치',
+    icon: '✨',
+    price: 20,
+    desc: '발그레한 복숭아 볼과 작은 별 스티커',
+    accent: '#fff0f6',
+    image: '/avatar/items/face_blush.webp',
+    placement: { cx: 50, cy: 52.5, w: 33.5 },
+  },
+  {
+    id: 'face_glasses',
+    slot: 'face',
+    name: '동글이 코딩 안경',
+    icon: '🤓',
+    price: 50,
+    desc: '똑똑해 보이는 동그란 블루라이트 안경',
+    accent: '#eef3f8',
+    image: '/avatar/items/face_glasses.webp',
+    wearImage: '/avatar/items/face_glasses_wear.webp',
+    placement: { cx: 50, cy: 46.5, w: 27.5 },
+  },
+  {
+    id: 'face_sunglasses',
+    slot: 'face',
+    name: '레트로 선글라스',
+    icon: '😎',
+    price: 120,
+    desc: '원트 통과 후 쓰는 쿨한 선글라스',
+    accent: '#f1f3f5',
+    image: '/avatar/items/face_sunglasses.webp',
+    placement: { cx: 50, cy: 47.5, w: 31 },
+  },
 
   // 🎒 소품 (hand)
-  { id: 'hand_none', slot: 'hand', name: '빈손', icon: '✋', price: 0, desc: '가볍게 빈손', accent: '#dee2e6' },
-  { id: 'hand_coffee', slot: 'hand', name: '아이스 아메리카노', icon: '☕', price: 50, desc: '개발자 필수 연료 아아 한 잔', accent: '#a97142' },
-  { id: 'hand_laptop', slot: 'hand', name: '미니 픽셀 노트북', icon: '💻', price: 100, desc: '어디서나 코딩하는 휴대용 노트북', accent: '#74c0fc' },
-  { id: 'hand_wand', slot: 'hand', name: '디버깅 마법봉', icon: '🪄', price: 180, desc: '휘두르면 빨간 에러가 사라지는 봉', accent: '#da77f2' },
-  { id: 'hand_sword', slot: 'hand', name: '전설의 픽셀 검', icon: '⚔️', price: 320, desc: '난제 알고리즘을 베는 빛나는 검', accent: '#38d9a9' },
+  { id: 'hand_none', slot: 'hand', name: '빈손', icon: '✋', price: 0, desc: '가볍게 빈손', accent: '#f4f4f6' },
+  {
+    id: 'hand_coffee',
+    slot: 'hand',
+    name: '아이스 아메리카노',
+    icon: '☕',
+    price: 50,
+    desc: '개발자 필수 연료 시원한 아아 한 잔',
+    accent: '#f6ede4',
+    image: '/avatar/items/hand_coffee.webp',
+    placement: { cx: 74, cy: 71, w: 15, rot: 6 },
+  },
+  {
+    id: 'hand_laptop',
+    slot: 'hand',
+    name: '스티커 미니 노트북',
+    icon: '💻',
+    price: 110,
+    desc: '귀여운 스티커가 붙은 파스텔 노트북',
+    accent: '#f3f0ff',
+    image: '/avatar/items/hand_laptop.webp',
+    placement: { cx: 76.5, cy: 71, w: 24, rot: -6 },
+  },
+  {
+    id: 'hand_wand',
+    slot: 'hand',
+    name: '별빛 디버깅 마법봉',
+    icon: '🪄',
+    price: 200,
+    desc: '휘두르면 빨간 에러가 사라지는 요술봉',
+    accent: '#fff0f6',
+    image: '/avatar/items/hand_wand.webp',
+    placement: { cx: 78, cy: 63, w: 25.5, rot: 12 },
+  },
+  {
+    id: 'hand_sword',
+    slot: 'hand',
+    name: '에메랄드 크리스탈 검',
+    icon: '⚔️',
+    price: 350,
+    desc: '난제 알고리즘을 베는 빛나는 크리스탈 검',
+    accent: '#e6fcf5',
+    image: '/avatar/items/hand_sword.webp',
+    placement: { cx: 79.5, cy: 59.5, w: 27, rot: 10 },
+  },
 
   // 🖼️ 배경 (bg)
-  { id: 'bg_mint', slot: 'bg', name: '레트로 민트 LCD', icon: '🟩', price: 0, desc: '클래식 휴대용 게임기 감성 배경', accent: '#dbe8c5' },
-  { id: 'bg_sky', slot: 'bg', name: '맑은 구름 하늘', icon: '☁️', price: 70, desc: '몽글몽글 구름이 떠 있는 하늘', accent: '#a5d8ff' },
-  { id: 'bg_sakura', slot: 'bg', name: '벚꽃 흩날리는 봄', icon: '🌸', price: 140, desc: '분홍 꽃잎이 살랑이는 산책길', accent: '#ffdeeb' },
-  { id: 'bg_galaxy', slot: 'bg', name: '밤하늘 은하수', icon: '🌌', price: 240, desc: '별똥별이 반짝이는 깊은 밤하늘', accent: '#364fc7' },
-  { id: 'bg_arcade', slot: 'bg', name: '네온 아케이드', icon: '🌈', price: 400, desc: '레트로 신스웨이브 네온 스테이지', accent: '#f783ac' },
+  {
+    id: 'bg_cream',
+    slot: 'bg',
+    name: '포근 크림 스튜디오',
+    icon: '🤍',
+    price: 0,
+    desc: '깔끔하고 따뜻한 기본 크림 배경',
+    accent: '#fbfaf5',
+    bgStyle: 'linear-gradient(180deg, #fcfbf7 0%, #f4f1e8 100%)',
+  },
+  {
+    id: 'bg_sky',
+    slot: 'bg',
+    name: '맑은 파스텔 하늘',
+    icon: '☁️',
+    price: 60,
+    desc: '청량하고 맑은 하늘색 배경',
+    accent: '#d0ebff',
+    bgStyle: 'linear-gradient(180deg, #c5e8ff 0%, #eaf6ff 72%, #d8f5d0 100%)',
+  },
+  {
+    id: 'bg_sakura',
+    slot: 'bg',
+    name: '벚꽃 핑크 스튜디오',
+    icon: '🌸',
+    price: 120,
+    desc: '포근한 봄날의 파스텔 핑크 배경',
+    accent: '#ffdeeb',
+    bgStyle: 'linear-gradient(180deg, #ffe3ec 0%, #fff4f8 75%, #fde2ea 100%)',
+  },
+  {
+    id: 'bg_galaxy',
+    slot: 'bg',
+    name: '별빛 밤하늘',
+    icon: '🌌',
+    price: 220,
+    desc: '별이 은은하게 빛나는 깊은 밤하늘',
+    accent: '#364fc7',
+    bgStyle: 'radial-gradient(circle at 22% 20%, #4c5bb8 0%, #242b5c 55%, #161b3d 100%)',
+    darkBg: true,
+  },
+  {
+    id: 'bg_neon',
+    slot: 'bg',
+    name: '사이버 퍼플 스테이지',
+    icon: '🌈',
+    price: 360,
+    desc: '네온 코더 의상과 찰떡궁합인 퍼플 스튜디오',
+    accent: '#ae3ec9',
+    bgStyle: 'linear-gradient(160deg, #2b144d 0%, #5b247a 55%, #1f1238 100%)',
+    darkBg: true,
+  },
 ];
 
 export const ITEM_BY_ID = new Map(WARDROBE_ITEMS.map((item) => [item.id, item]));
@@ -88,10 +329,10 @@ export type EquippedWardrobe = Record<WardrobeSlot, string>;
 export const DEFAULT_EQUIPPED: EquippedWardrobe = {
   outfit: 'outfit_white_tee',
   hat: 'hat_none',
-  hair: 'hair_brown',
+  hair: 'hair_default',
   face: 'face_none',
   hand: 'hand_none',
-  bg: 'bg_mint',
+  bg: 'bg_cream',
 };
 
 export interface StoredWardrobe {
