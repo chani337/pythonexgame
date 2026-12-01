@@ -207,6 +207,56 @@ export function pickFood(problems: Problem[], solvedIds: string[], petTrack: Pro
   return candidates[dayIndex % candidates.length];
 }
 
+export type PetAction = 'pet' | 'play';
+
+/** Fun coding-meme & encouragement lines when petting or playing with the pet. */
+export function petActionLine(state: PetState, action: PetAction, petName: string, count: number): string {
+  const { stage, element, next, solved } = state;
+  const name = petName.trim() || '비트';
+  if (stage.id === 'egg') {
+    const eggLines =
+      action === 'pet'
+        ? [
+            `따뜻하게 쓰다듬어 줘서 ${name} 알이 흔들려요! 🥚`,
+            '똑똑… 1문제만 풀면 곧 깨어날 것 같아요!',
+            '포근포근… 어떤 속성이 나올지 두근두근 ✨',
+          ]
+        : [
+            '알 속에서 데굴데굴 구르는 중! 🥚',
+            '아직 알이라 숨바꼭질만 할 수 있어요~',
+            '문제 하나 풀고 같이 놀아요! 🎮',
+          ];
+    return eggLines[count % eggLines.length];
+  }
+
+  const remain = next ? `${next.min - solved}문제만 더 풀면 ${next.name}로 진화해요!` : `${name}는 이미 전설 등급! 최고예요 👑`;
+
+  if (action === 'pet') {
+    const lines = [
+      `헤헤 따뜻해~ ${name} 기분 최고예요! 💕`,
+      `에러 나도 괜찮아요! 디버깅할수록 실력이 쑥쑥 자라요 🌱`,
+      `${element.food} 먹고 나면 머리가 반짝반짝해져요 ✨`,
+      `${remain}`,
+      `지금 집중력 폼 미쳤다! 딱 한 문제만 더 가볼까요? 🔥`,
+      `포기하지 않고 여기까지 온 것만으로도 대단해요 👏`,
+      `${name} 쓰다듬기 버프 발동! 다음 문제 원트 각 🎯`,
+    ];
+    return lines[count % lines.length];
+  }
+
+  const playLines = [
+    `print("${name}랑 놀기 성공!") 🎵`,
+    `SyntaxError: ${name}가 너무 귀여워서 실행 불가 🚨`,
+    `while 공부중: 실력 += 1  # 무한 성장 루프! ⚡`,
+    `DELETE 할 때 WHERE절 꼭 확인하기 약속~ 🤙`,
+    `Ctrl+Z 누르고 싶을 땐 잠깐 ${name}랑 쉬어가요 🎮`,
+    `오늘 1문제 풀기 = 내일의 코딩 고수 💪`,
+    `버그 잡는 중… 탕탕! 🔫 이제 ${element.food} 하나 어때요?`,
+    `구글링도 실력! 고민하다 막히면 가이드 한 번 보고 와요 📖`,
+  ];
+  return playLines[count % playLines.length];
+}
+
 /** What it says when tapped. */
 export function petLine(state: PetState, tap: number): string {
   const { mood, stage, element, next, solved } = state;
