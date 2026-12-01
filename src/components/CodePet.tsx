@@ -17,6 +17,7 @@ import { levelFor, totalXp } from '../utils/levels';
 import {
   availableXpFor,
   ITEM_BY_ID,
+  OUTFIT_PLACEMENT_OFFSETS,
   readStoredWardrobe,
   WARDROBE_ITEMS,
   WARDROBE_SLOTS,
@@ -609,6 +610,15 @@ function AvatarStage({
           )}
           {overlays.map(({ item, z }) => {
             const p = item.placement!;
+            const offset = OUTFIT_PLACEMENT_OFFSETS[equipped.outfit] ?? {};
+            const cx = p.cx + (item.slot === 'hand' ? offset.handDx ?? 0 : 0);
+            const cy =
+              p.cy +
+              (item.slot === 'hat'
+                ? offset.hatDy ?? 0
+                : item.slot === 'face' || item.slot === 'hair'
+                  ? offset.faceDy ?? 0
+                  : 0);
             const transforms = ['translate(-50%, -50%)'];
             if (p.rot) transforms.push(`rotate(${p.rot}deg)`);
             if (p.scaleX) transforms.push(`scaleX(${p.scaleX})`);
@@ -620,8 +630,8 @@ function AvatarStage({
                 aria-hidden="true"
                 className="avatar-layer-overlay"
                 style={{
-                  left: `${p.cx}%`,
-                  top: `${p.cy}%`,
+                  left: `${cx}%`,
+                  top: `${cy}%`,
                   width: `${p.w}%`,
                   zIndex: z,
                   transform: transforms.join(' '),

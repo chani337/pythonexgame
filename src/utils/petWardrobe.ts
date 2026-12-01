@@ -131,7 +131,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '무럭무럭 자라는 코딩 새싹 핀',
     accent: '#ebfbee',
     image: '/avatar/items/hat_sprout.webp',
-    placement: { cx: 50, cy: 17.5, w: 22.5 },
+    placement: { cx: 50, cy: 19.2, w: 20 },
   },
   {
     id: 'hat_cap',
@@ -142,7 +142,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '픽셀 하트가 포인트인 네이비 볼캡',
     accent: '#e7f5ff',
     image: '/avatar/items/hat_cap.webp',
-    placement: { cx: 49.5, cy: 21.2, w: 40.5, rot: -4 },
+    placement: { cx: 49.5, cy: 24.8, w: 45, rot: -2 },
   },
   {
     id: 'hat_headset',
@@ -153,7 +153,8 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '코딩 음악과 함께하는 파스텔 고양이 헤드셋',
     accent: '#fff0f6',
     image: '/avatar/items/hat_headset.webp',
-    placement: { cx: 50, cy: 31.5, w: 53, scaleX: 1.15 },
+    wearImage: '/avatar/items/hat_headset_wear.webp',
+    placement: { cx: 50, cy: 35.5, w: 57.5 },
   },
   {
     id: 'hat_crown',
@@ -164,7 +165,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '반짝반짝 빛나는 명예의 황금 왕관',
     accent: '#fff9db',
     image: '/avatar/items/hat_crown.webp',
-    placement: { cx: 50, cy: 17.5, w: 27.5 },
+    placement: { cx: 50, cy: 19.8, w: 24.5 },
   },
 
   // 💇 헤어 (hair)
@@ -178,7 +179,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '사랑스러운 파스텔 핑크 웨이브 헤어',
     accent: '#fff0f6',
     image: '/avatar/items/hair_pink.webp',
-    placement: { cx: 50, cy: 39.8, w: 55.5 },
+    placement: { cx: 50, cy: 41.6, w: 58 },
   },
 
   // 👓 얼굴 (face)
@@ -192,7 +193,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '발그레한 복숭아 볼과 작은 별 스티커',
     accent: '#fff0f6',
     image: '/avatar/items/face_blush.webp',
-    placement: { cx: 50, cy: 52.5, w: 33.5 },
+    placement: { cx: 50, cy: 52.5, w: 32.5 },
   },
   {
     id: 'face_glasses',
@@ -204,7 +205,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     accent: '#eef3f8',
     image: '/avatar/items/face_glasses.webp',
     wearImage: '/avatar/items/face_glasses_wear.webp',
-    placement: { cx: 50, cy: 48.2, w: 28 },
+    placement: { cx: 50, cy: 45.8, w: 27.5 },
   },
   {
     id: 'face_sunglasses',
@@ -215,7 +216,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '원트 통과 후 쓰는 쿨한 선글라스',
     accent: '#f1f3f5',
     image: '/avatar/items/face_sunglasses.webp',
-    placement: { cx: 50, cy: 47.5, w: 31 },
+    placement: { cx: 50, cy: 46, w: 30 },
   },
 
   // 🎒 소품 (hand)
@@ -229,7 +230,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '개발자 필수 연료 시원한 아아 한 잔',
     accent: '#f6ede4',
     image: '/avatar/items/hand_coffee.webp',
-    placement: { cx: 74, cy: 71, w: 15, rot: 6 },
+    placement: { cx: 71.2, cy: 73.5, w: 13.5, rot: 4 },
   },
   {
     id: 'hand_laptop',
@@ -240,7 +241,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '귀여운 스티커가 붙은 파스텔 노트북',
     accent: '#f3f0ff',
     image: '/avatar/items/hand_laptop.webp',
-    placement: { cx: 76.5, cy: 71, w: 24, rot: -6 },
+    placement: { cx: 73.8, cy: 73.2, w: 21.5, rot: -4 },
   },
   {
     id: 'hand_wand',
@@ -251,7 +252,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '휘두르면 빨간 에러가 사라지는 요술봉',
     accent: '#fff0f6',
     image: '/avatar/items/hand_wand.webp',
-    placement: { cx: 78, cy: 63, w: 25.5, rot: 12 },
+    placement: { cx: 75, cy: 65.5, w: 24, rot: 8 },
   },
   {
     id: 'hand_sword',
@@ -262,7 +263,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     desc: '난제 알고리즘을 베는 빛나는 크리스탈 검',
     accent: '#e6fcf5',
     image: '/avatar/items/hand_sword.webp',
-    placement: { cx: 79.5, cy: 59.5, w: 27, rot: 10 },
+    placement: { cx: 76.5, cy: 61.5, w: 25.5, rot: 6 },
   },
 
   // 🖼️ 배경 (bg)
@@ -319,6 +320,20 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     darkBg: true,
   },
 ];
+
+export interface OutfitPlacementOffset {
+  hatDy?: number;
+  faceDy?: number;
+  handDx?: number;
+}
+
+/** Fine-tuned per-outfit offsets so hats, glasses, and hand props align across hoods/helmets/visors. */
+export const OUTFIT_PLACEMENT_OFFSETS: Record<string, OutfitPlacementOffset> = {
+  outfit_frog: { hatDy: -3.0, faceDy: 1.0, handDx: -1.0 },
+  outfit_wizard: { hatDy: -6.0, faceDy: 2.8, handDx: 1.5 },
+  outfit_space: { hatDy: -2.5, faceDy: 2.5, handDx: 1.5 },
+  outfit_cyber: { hatDy: 1.8, faceDy: 2.5, handDx: -0.5 },
+};
 
 export const ITEM_BY_ID = new Map(WARDROBE_ITEMS.map((item) => [item.id, item]));
 
