@@ -1342,9 +1342,9 @@ html.dark-mode .snowball-game-stage {
 }
 .avatar-stage-box {
   position: relative;
-  width: 210px;
-  height: 210px;
-  padding: 0;
+  width: 220px;
+  height: 240px;
+  padding: 6px;
   border: 1px solid var(--border-subtle);
   border-radius: 0;
   cursor: pointer;
@@ -1681,57 +1681,7 @@ html.dark-mode .snowball-game-stage {
   background: #fafafa;
 }
 
-/* XP 코디 지갑 · 미리보기 바 · 코디 상점 (기존 카드와 동일한 각진 디자인) */
-.avatar-preview-bar {
-  margin-top: 0.5rem;
-  padding: 0.55rem 0.65rem;
-  background: #fff8e6;
-  border: 1px solid #a66908;
-  border-radius: 0;
-  width: 210px;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.avatar-preview-label {
-  font-size: 0.72rem;
-  color: #5c3c00;
-  text-align: center;
-}
-.avatar-preview-btns {
-  display: flex;
-  gap: 0.35rem;
-}
-.avatar-buy-btn,
-.avatar-earn-btn,
-.avatar-cancel-btn {
-  border-radius: 0;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.32rem 0.5rem;
-  cursor: pointer;
-}
-.avatar-buy-btn {
-  flex: 1;
-  background: #1a1a1a;
-  border: 1px solid #1a1a1a;
-  color: #ffffff;
-}
-.avatar-earn-btn {
-  flex: 1;
-  background: #a66908;
-  border: 1px solid #a66908;
-  color: #ffffff;
-}
-.avatar-earn-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.avatar-cancel-btn {
-  background: #ffffff;
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-}
+/* XP 코디 지갑 + 우측 고정형 구매/미리보기 컨트롤 (카드 높이 변화 0px) */
 .avatar-wallet {
   padding: 0.7rem 0.85rem;
   background: #f6f8fa;
@@ -1739,13 +1689,18 @@ html.dark-mode .snowball-game-stage {
   border-radius: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
+}
+.avatar-wallet.is-previewing {
+  background: #fff8e6;
+  border-color: #a66908;
 }
 .avatar-wallet-main {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
+  min-height: 28px;
 }
 .avatar-wallet-badge {
   font-size: 0.7rem;
@@ -1753,7 +1708,7 @@ html.dark-mode .snowball-game-stage {
   color: #1a1a1a;
   background: #ffffff;
   border: 1px solid var(--border-subtle);
-  padding: 0.14rem 0.45rem;
+  padding: 0.16rem 0.48rem;
   border-radius: 0;
 }
 .avatar-wallet-amount {
@@ -1762,11 +1717,62 @@ html.dark-mode .snowball-game-stage {
   font-weight: 800;
   color: #1a1a1a;
 }
-.avatar-wallet-meta {
+.avatar-wallet-right {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+}
+.avatar-inline-preview-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #7c4d00;
+  margin-right: 0.15rem;
+}
+.avatar-wallet-meta {
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-secondary);
+}
+.avatar-buy-btn,
+.avatar-earn-btn,
+.avatar-cancel-btn,
+.avatar-reset-btn {
+  border-radius: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.26rem 0.55rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.avatar-buy-btn {
+  background: #1a1a1a;
+  border: 1px solid #1a1a1a;
+  color: #ffffff;
+}
+.avatar-earn-btn {
+  background: #a66908;
+  border: 1px solid #a66908;
+  color: #ffffff;
+}
+.avatar-earn-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.avatar-cancel-btn,
+.avatar-reset-btn {
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.avatar-cancel-btn:hover,
+.avatar-reset-btn:hover {
+  border-color: #1a1a1a;
+  color: #1a1a1a;
+}
+.avatar-slot-tab.has-preview {
+  border-color: #a66908;
 }
 .avatar-wallet-note {
   margin: 0;

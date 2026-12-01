@@ -16,8 +16,8 @@ import type { PetAction } from '../utils/codePet';
 import { levelFor, totalXp } from '../utils/levels';
 import {
   availableXpFor,
+  DEFAULT_EQUIPPED,
   ITEM_BY_ID,
-  OUTFIT_PLACEMENT_OFFSETS,
   readStoredWardrobe,
   WARDROBE_ITEMS,
   WARDROBE_SLOTS,
@@ -25,6 +25,7 @@ import {
 } from '../utils/petWardrobe';
 import type { EquippedWardrobe, StoredWardrobe, WardrobeItem, WardrobeSlot } from '../utils/petWardrobe';
 import { kstDate } from '../utils/winterEvent';
+import { AvatarItemThumb, ChibiPaperDoll } from './AvatarRig';
 
 interface CodePetProps {
   problems: Problem[];
@@ -74,7 +75,6 @@ function readStoredCareCount(userId?: string | null): number {
   }
 }
 
-// 나만의 2D 치비 캐릭터 & XP 코디 상점 (기존 대시보드 카드 스타일과 통일)
 export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePetProps) {
   const { user } = useAuth();
   const [solvedAt, setSolvedAt] = useState<string[]>([]);
@@ -92,9 +92,9 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(petName);
 
-  // XP Dress-up Wardrobe state
+  // Full 9-slot wardrobe & multi-slot preview state
   const [wardrobe, setWardrobe] = useState<StoredWardrobe>(() => readStoredWardrobe(user?.id));
-  const [activeSlot, setActiveSlot] = useState<WardrobeSlot>('outfit');
+  const [activeSlot, setActiveSlot] = useState<WardrobeSlot>('top');
   const [previewItem, setPreviewItem] = useState<WardrobeItem | null>(null);
 
   useEffect(() => {
@@ -206,8 +206,6 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
       // Ignore storage errors.
     }
     setBubble(`안녕! 이제부터 내 이름은 "${cleaned}"야! 💖`);
-    setFx('heart');
-    triggerAnim('hop');
   };
 
   const handleSelectTrack = (track: ProblemTrack | null, label: string) => {
@@ -221,10 +219,9 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
       // Ignore storage errors.
     }
     setBubble(track ? `${label} 문제를 추천해 줄게요! ✨` : '가장 많이 푼 과목으로 추천을 맞췄어요! 🔄');
-    setFx('star');
-    triggerAnim('hop');
   };
 
+  // Dress-up clicks NEVER bounce the character or stretch the card.
   const handleItemClick = (item: WardrobeItem) => {
     if (ownedSet.has(item.id)) {
       const nextWardrobe: StoredWardrobe = {
@@ -252,66 +249,66 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
     setBubble(`🎉 ${item.name} 구매 & 착용 완료!`);
   };
 
+  const handleResetOutfit = () => {
+    const nextWardrobe: StoredWardrobe = {
+      ...wardrobe,
+      equipped: { ...DEFAULT_EQUIPPED },
+    };
+    setWardrobe(nextWardrobe);
+    writeStoredWardrobe(user?.id, nextWardrobe);
+    setPreviewItem(null);
+  };
+
   const { stage, element, mood, canChooseElement, isCustomElement } = state;
   const solvesToUnlock = Math.max(0, PET_ELEMENT_UNLOCK_SOLVES - state.solved);
   const slotItems = useMemo(() => WARDROBE_ITEMS.filter((i) => i.slot === activeSlot), [activeSlot]);
   const ownedPaidCount = wardrobe.ownedIds.filter((id) => (ITEM_BY_ID.get(id)?.price ?? 0) > 0).length;
   const totalPaidCount = WARDROBE_ITEMS.filter((i) => i.price > 0).length;
+  const bgItem = ITEM_BY_ID.get(displayedEquipped.bg);
 
   return (
     <div
       className="glass-card code-pet-card avatar-studio-card"
       style={{ borderTop: `4px solid ${element.shade}` }}
     >
-      {/* Top Row: Clean Square Character Stage + Character Info & XP Wallet */}
+      {/* Top Row: Fixed-size Character Stage on Left + Info, Wallet & Right-Side Purchase Controls */}
       <div className="avatar-top-row">
         <div className="code-pet-stage">
           {bubble && <div className="code-pet-bubble">{bubble}</div>}
 
-          <AvatarStage
-            equipped={displayedEquipped}
-            petName={petName}
-            mood={mood}
-            animMode={animMode}
-            fx={fx}
+          <button
+            type="button"
+            className={`avatar-stage-box${animMode === 'hop' ? ' hop' : ''}${animMode === 'dance' ? ' dance' : ''}`}
+            style={{ background: bgItem?.bgStyle ?? '#fcfbf7' }}
             onClick={poke}
-            onAnimEnd={() => setAnimMode('idle')}
-          />
+            onAnimationEnd={() => setAnimMode('idle')}
+            aria-label={`${petName}에게 말 걸기`}
+            title="캐릭터를 눌러 말 걸기"
+          >
+            <div className="avatar-stage-visual">
+              <div className="avatar-layers">
+                <ChibiPaperDoll equipped={displayedEquipped} />
+              </div>
 
-          {previewItem && (
-            <div className="avatar-preview-bar">
-              <div className="avatar-preview-label">
-                👀 미리보기: <strong>{previewItem.name}</strong>
-              </div>
-              <div className="avatar-preview-btns">
-                {availableXp >= previewItem.price ? (
-                  <button
-                    type="button"
-                    className="avatar-buy-btn"
-                    onClick={() => handleBuyPreview(previewItem)}
-                  >
-                    🛍️ {previewItem.price.toLocaleString()} XP 구매
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="avatar-earn-btn"
-                    onClick={() => food && onSelectProblem(food)}
-                    disabled={!food}
-                  >
-                    🍚 {(previewItem.price - availableXp).toLocaleString()} XP 더 모으기
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="avatar-cancel-btn"
-                  onClick={() => setPreviewItem(null)}
-                >
-                  벗기
-                </button>
-              </div>
+              {fx === 'heart' && (
+                <div className="avatar-fx" aria-hidden="true">
+                  <span>💖</span>
+                  <span>💕</span>
+                </div>
+              )}
+              {fx === 'star' && (
+                <div className="avatar-fx" aria-hidden="true">
+                  <span>✨</span>
+                  <span>⭐</span>
+                </div>
+              )}
+              {mood === 'asleep' && fx === 'none' && (
+                <div className="avatar-zzz" aria-hidden="true">
+                  Zzz
+                </div>
+              )}
             </div>
-          )}
+          </button>
         </div>
 
         <div className="code-pet-info">
@@ -383,10 +380,7 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
                 <button
                   type="button"
                   className="code-pet-type-btn locked"
-                  onClick={() => {
-                    setBubble(`${solvesToUnlock}문제만 더 풀면 추천 과목을 직접 고를 수 있어요! ✨`);
-                    triggerAnim('hop');
-                  }}
+                  onClick={() => setBubble(`${solvesToUnlock}문제만 더 풀면 추천 과목을 직접 고를 수 있어요! ✨`)}
                   title={`${PET_ELEMENT_UNLOCK_SOLVES}문제를 풀면 추천 과목을 자유롭게 고를 수 있어요`}
                 >
                   🔒 추천 과목 ({state.solved}/{PET_ELEMENT_UNLOCK_SOLVES})
@@ -394,16 +388,63 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
               ))}
           </div>
 
-          <div className="avatar-wallet">
+          {/* XP Wallet + Fixed Right-Side Preview/Buy Slot (zero vertical card stretch!) */}
+          <div className={`avatar-wallet${previewItem ? ' is-previewing' : ''}`}>
             <div className="avatar-wallet-main">
               <span className="avatar-wallet-badge">💰 코디 XP</span>
               <strong className="avatar-wallet-amount">{availableXp.toLocaleString()} XP</strong>
-              <span className="avatar-wallet-meta">
-                보유 아이템 {ownedPaidCount}/{totalPaidCount}
-              </span>
+
+              <div className="avatar-wallet-right">
+                {previewItem ? (
+                  <>
+                    <span className="avatar-inline-preview-tag">
+                      👀 {previewItem.name}
+                    </span>
+                    {availableXp >= previewItem.price ? (
+                      <button
+                        type="button"
+                        className="avatar-buy-btn"
+                        onClick={() => handleBuyPreview(previewItem)}
+                      >
+                        🛍️ {previewItem.price.toLocaleString()} XP 구매
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="avatar-earn-btn"
+                        onClick={() => food && onSelectProblem(food)}
+                        disabled={!food}
+                      >
+                        🍚 {(previewItem.price - availableXp).toLocaleString()} XP 더 모으기
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="avatar-cancel-btn"
+                      onClick={() => setPreviewItem(null)}
+                    >
+                      해제
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="avatar-wallet-meta">
+                      수집 {ownedPaidCount}/{totalPaidCount}
+                    </span>
+                    <button
+                      type="button"
+                      className="avatar-reset-btn"
+                      onClick={handleResetOutfit}
+                      title="기본 옷차림으로 되돌리기"
+                    >
+                      기본 복장
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
             <p className="avatar-wallet-note">
-              문제를 풀어 얻은 XP로 옷과 소품을 구매해 캐릭터를 꾸며 보세요. (랭킹·레벨 XP는 줄어들지 않아요)
+              문제를 풀어 얻은 XP로 상의·하의·신발·헤어·표정·모자·안경·소품을 구매해 꾸며 보세요. (랭킹·레벨 XP는 줄어들지 않아요)
             </p>
           </div>
 
@@ -445,7 +486,7 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
 
           <p className="code-pet-desc">
             {mood === 'unknown'
-              ? '아래 상점에서 못 산 옷도 눌러서 미리 입어볼 수 있어요!'
+              ? '아래 상점에서 아직 안 산 아이템도 눌러서 바로 입혀볼 수 있어요!'
               : `${MOOD_LABEL[mood]}${state.mealsToday ? ` · 오늘 ${state.mealsToday}문제 해결` : ''}${careToday ? ` · 오늘 교감 ${careToday}회` : ''}`}
           </p>
 
@@ -476,27 +517,30 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
         </div>
       </div>
 
-      {/* Bottom: XP Wardrobe Shop matching existing editorial card design */}
+      {/* Bottom: 9-Slot XP Wardrobe Shop (68 Items) */}
       <div className="avatar-shop">
         <div className="avatar-shop-header">
           <div className="avatar-shop-title">
             <span>🛍️ XP 코디 상점 &amp; 옷장</span>
-            <small>보유하지 않은 아이템도 클릭하면 캐릭터에 먼저 입어볼 수 있어요.</small>
+            <small>보유하지 않은 옷을 누르면 캐릭터가 입어보고, 상단 우측 버튼으로 바로 구매할 수 있어요.</small>
           </div>
           <div className="avatar-shop-tabs" role="tablist" aria-label="코디 부위 선택">
-            {WARDROBE_SLOTS.map(({ slot, label, icon }) => (
-              <button
-                key={slot}
-                type="button"
-                role="tab"
-                aria-selected={activeSlot === slot}
-                className={`avatar-slot-tab${activeSlot === slot ? ' active' : ''}`}
-                onClick={() => setActiveSlot(slot)}
-              >
-                <span>{icon}</span>
-                <span>{label}</span>
-              </button>
-            ))}
+            {WARDROBE_SLOTS.map(({ slot, label, icon }) => {
+              const slotPreviewing = previewItem?.slot === slot;
+              return (
+                <button
+                  key={slot}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSlot === slot}
+                  className={`avatar-slot-tab${activeSlot === slot ? ' active' : ''}${slotPreviewing ? ' has-preview' : ''}`}
+                  onClick={() => setActiveSlot(slot)}
+                >
+                  <span>{icon}</span>
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -515,30 +559,17 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
                 onClick={() => handleItemClick(item)}
                 title={item.desc}
               >
-                <span
-                  className="avatar-item-thumb"
-                  style={{ background: item.bgStyle ?? item.accent }}
-                >
-                  {item.image ? (
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="avatar-item-img"
-                      loading="lazy"
-                      draggable={false}
-                    />
-                  ) : (
-                    <span className="avatar-item-emoji">{item.icon}</span>
-                  )}
+                <span className="avatar-item-thumb" style={{ background: item.accent }}>
+                  <AvatarItemThumb item={item} />
                 </span>
                 <span className="avatar-item-name">{item.name}</span>
                 <span className="avatar-item-status">
-                  {equipped ? (
+                  {previewing ? (
+                    <span className="tag-preview">👀 입어보는 중</span>
+                  ) : equipped ? (
                     <span className="tag-equipped">착용 중 ✓</span>
                   ) : owned ? (
                     <span className="tag-owned">보유 · 입기</span>
-                  ) : previewing ? (
-                    <span className="tag-preview">👀 입어보는 중</span>
                   ) : (
                     <span className={affordable ? 'tag-buyable' : 'tag-price'}>
                       {item.price.toLocaleString()} XP
@@ -551,115 +582,5 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
         </div>
       </div>
     </div>
-  );
-}
-
-/**
- * Clean square illustrated avatar stage matching the site's sharp editorial card style.
- * Layers transparent WebP sprites: background -> outfit body -> face -> hair -> hat -> hand prop -> fx.
- */
-function AvatarStage({
-  equipped,
-  petName,
-  mood,
-  animMode,
-  fx,
-  onClick,
-  onAnimEnd,
-}: {
-  equipped: EquippedWardrobe;
-  petName: string;
-  mood: string;
-  animMode: 'idle' | 'hop' | 'dance';
-  fx: 'none' | 'heart' | 'star';
-  onClick: () => void;
-  onAnimEnd: () => void;
-}) {
-  const bgItem = ITEM_BY_ID.get(equipped.bg);
-  const outfitItem = ITEM_BY_ID.get(equipped.outfit) ?? ITEM_BY_ID.get('outfit_white_tee');
-  const faceItem = ITEM_BY_ID.get(equipped.face);
-  const hairItem = ITEM_BY_ID.get(equipped.hair);
-  const hatItem = ITEM_BY_ID.get(equipped.hat);
-  const handItem = ITEM_BY_ID.get(equipped.hand);
-
-  const overlays: { item: WardrobeItem; z: number }[] = [];
-  if (faceItem?.image && faceItem.placement) overlays.push({ item: faceItem, z: 3 });
-  if (hairItem?.image && hairItem.placement) overlays.push({ item: hairItem, z: 4 });
-  if (hatItem?.image && hatItem.placement) overlays.push({ item: hatItem, z: 5 });
-  if (handItem?.image && handItem.placement) overlays.push({ item: handItem, z: 6 });
-
-  return (
-    <button
-      type="button"
-      className={`avatar-stage-box mood-${mood}${animMode === 'hop' ? ' hop' : ''}${animMode === 'dance' ? ' dance' : ''}`}
-      style={{ background: bgItem?.bgStyle ?? '#f8f7f2' }}
-      onClick={onClick}
-      onAnimationEnd={onAnimEnd}
-      aria-label={`${petName}에게 말 걸기`}
-      title="캐릭터를 눌러 말 걸기"
-    >
-      <div className="avatar-stage-visual">
-        <div className="avatar-layers">
-          {outfitItem?.image && (
-            <img
-              src={outfitItem.image}
-              alt={outfitItem.name}
-              className="avatar-layer-body"
-              draggable={false}
-            />
-          )}
-          {overlays.map(({ item, z }) => {
-            const p = item.placement!;
-            const offset = OUTFIT_PLACEMENT_OFFSETS[equipped.outfit] ?? {};
-            const cx = p.cx + (item.slot === 'hand' ? offset.handDx ?? 0 : 0);
-            const cy =
-              p.cy +
-              (item.slot === 'hat'
-                ? offset.hatDy ?? 0
-                : item.slot === 'face' || item.slot === 'hair'
-                  ? offset.faceDy ?? 0
-                  : 0);
-            const transforms = ['translate(-50%, -50%)'];
-            if (p.rot) transforms.push(`rotate(${p.rot}deg)`);
-            if (p.scaleX) transforms.push(`scaleX(${p.scaleX})`);
-            return (
-              <img
-                key={item.id}
-                src={item.wearImage ?? item.image}
-                alt=""
-                aria-hidden="true"
-                className="avatar-layer-overlay"
-                style={{
-                  left: `${cx}%`,
-                  top: `${cy}%`,
-                  width: `${p.w}%`,
-                  zIndex: z,
-                  transform: transforms.join(' '),
-                }}
-                draggable={false}
-              />
-            );
-          })}
-        </div>
-
-        {fx === 'heart' && (
-          <div className="avatar-fx" aria-hidden="true">
-            <span>💖</span>
-            <span>💕</span>
-          </div>
-        )}
-        {fx === 'star' && (
-          <div className="avatar-fx" aria-hidden="true">
-            <span>✨</span>
-            <span>⭐</span>
-          </div>
-        )}
-        {mood === 'asleep' && fx === 'none' && (
-          <div className="avatar-zzz" aria-hidden="true">
-            Zzz
-          </div>
-        )}
-      </div>
-    </button>
   );
 }
