@@ -54,6 +54,29 @@ const ELEMENTS: Record<ProblemTrack, PetElement> = {
   css: { id: 'rainbow', name: '무지개', icon: '🌈', color: '#ff7eb6', shade: '#d6508c', belly: '#ffe0ee', food: '웹 문제' },
 };
 
+export const PET_ELEMENT_UNLOCK_SOLVES = 20;
+
+export interface PetElementChoice {
+  track: ProblemTrack;
+  element: PetElement;
+}
+
+export const PET_ELEMENT_CHOICES: PetElementChoice[] = [
+  { track: 'python', element: ELEMENTS.python },
+  { track: 'pylib', element: ELEMENTS.pylib },
+  { track: 'sql', element: ELEMENTS.sql },
+  { track: 'js', element: ELEMENTS.js },
+  { track: 'algorithm', element: ELEMENTS.algorithm },
+  { track: 'java', element: ELEMENTS.java },
+  { track: 'rust', element: ELEMENTS.rust },
+  { track: 'c', element: ELEMENTS.c },
+  { track: 'html', element: ELEMENTS.html },
+];
+
+export function isValidPetTrack(value: string | null): value is ProblemTrack {
+  return value !== null && PET_ELEMENT_CHOICES.some((c) => c.track === value);
+}
+
 /** Before the first solve: no element yet. */
 export const NEUTRAL_ELEMENT: PetElement = {
   id: 'none', name: '없음', icon: '🥚', color: '#f3efe6', shade: '#cbbfa6', belly: '#ffffff', food: '아무 문제',
@@ -70,6 +93,10 @@ export interface PetState {
   track: ProblemTrack | null;
   /** A second track with at least half the main one's solves -- shown as a mark. */
   second: PetElement | null;
+  /** True when the user has unlocked custom element selection (20+ solves). */
+  canChooseElement: boolean;
+  /** True when the active element comes from the user's manual choice rather than auto. */
+  isCustomElement: boolean;
   mood: PetMood;
   /** Days since the last solve, null without dates (guests). */
   daysSinceMeal: number | null;
@@ -97,7 +124,13 @@ export function moodFor(daysSinceMeal: number | null): PetMood {
  * The pet for a solving record. `solvedAt` is the solved_at of each solve the
  * server has (empty for guests, which leaves the mood 'unknown').
  */
-export function petState(problems: Problem[], solvedIds: string[], solvedAt: string[], now: Date = new Date()): PetState {
+export function petState(
+  problems: Problem[],
+  solvedIds: string[],
+  solvedAt: string[],
+  now: Date = new Date(),
+  chosenTrack: ProblemTrack | null = null,
+): PetState {
   const byId = new Map(problems.map((p) => [p.id, p]));
   const counts = new Map<ProblemTrack, number>();
   let solved = 0;
@@ -115,7 +148,10 @@ export function petState(problems: Problem[], solvedIds: string[], solvedAt: str
     counts.set('html', web);
   }
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  const track = ranked[0]?.[0] ?? null;
+  const autoTrack = ranked[0]?.[0] ?? null;
+  const canChooseElement = solved >= PET_ELEMENT_UNLOCK_SOLVES;
+  const isCustomElement = Boolean(canChooseElement && chosenTrack && ELEMENTS[chosenTrack]);
+  const track = isCustomElement ? chosenTrack : autoTrack;
   const second = ranked[1] && ranked[1][1] * 2 >= ranked[0][1] ? ELEMENTS[ranked[1][0]] : null;
 
   const stage = stageFor(solved);
@@ -138,6 +174,8 @@ export function petState(problems: Problem[], solvedIds: string[], solvedAt: str
     element: track ? ELEMENTS[track] : NEUTRAL_ELEMENT,
     track,
     second: second && track && second.id !== ELEMENTS[track].id ? second : null,
+    canChooseElement,
+    isCustomElement,
     mood: solved === 0 ? 'unknown' : moodFor(daysSinceMeal),
     daysSinceMeal,
     mealsToday: days.filter((d) => d === today).length,
