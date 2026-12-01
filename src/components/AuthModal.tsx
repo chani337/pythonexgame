@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, LogIn, UserPlus, Lock, Mail, User, AlertCircle, Database, MonitorSmartphone } from 'lucide-react';
+import { X, LogIn, UserPlus, Lock, Mail, User, AlertCircle, Database, MonitorSmartphone, ShieldCheck, ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { authErrorKo } from '../utils/authErrors';
 
@@ -9,6 +9,8 @@ export default function AuthModal() {
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [displayName, setDisplayName] = useState<string>('');
+  const [privacyAgreed, setPrivacyAgreed] = useState<boolean>(false);
+  const [showPrivacyPolicy, setShowPrivacyPolicy] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -24,14 +26,27 @@ export default function AuthModal() {
       setIsSignUp(authModalMode === 'signup');
       setErrorMsg(null);
       setInfoMsg(null);
+      setPrivacyAgreed(false);
+      setShowPrivacyPolicy(false);
     }
   }, [authModalOpen, authModalMode]);
 
   if (!authModalOpen) return null;
 
+  const handleClose = () => {
+    setAuthModalOpen(false);
+    setErrorMsg(null);
+    setPrivacyAgreed(false);
+    setShowPrivacyPolicy(false);
+  };
+
   const handleGoogleSignIn = async () => {
     setErrorMsg(null);
     setInfoMsg(null);
+    if (isSignUp && !privacyAgreed) {
+      setErrorMsg('개인정보처리방침에 동의해 주세요.');
+      return;
+    }
     const res = await signInWithGoogle(sharedComputer);
     if (res.error) {
       setErrorMsg(authErrorKo(res.error.message));
@@ -51,6 +66,11 @@ export default function AuthModal() {
           setLoading(false);
           return;
         }
+        if (!privacyAgreed) {
+          setErrorMsg('개인정보처리방침에 동의해 주세요.');
+          setLoading(false);
+          return;
+        }
         const res = await signUp(email, password, displayName, sharedComputer);
         if (res.error) {
           setErrorMsg(authErrorKo(res.error.message));
@@ -59,14 +79,14 @@ export default function AuthModal() {
           // didn't log in -- say what's actually needed.
           setInfoMsg(`${email} 로 인증 메일을 보냈어요. 메일(스팸함도 확인)의 링크를 누른 뒤 로그인해 주세요.`);
         } else {
-          setAuthModalOpen(false);
+          handleClose();
         }
       } else {
         const res = await signIn(email, password, sharedComputer);
         if (res.error) {
           setErrorMsg(authErrorKo(res.error.message));
         } else {
-          setAuthModalOpen(false);
+          handleClose();
         }
       }
     } catch (err: any) {
@@ -95,6 +115,8 @@ export default function AuthModal() {
         style={{
           width: '100%',
           maxWidth: '420px',
+          maxHeight: '90vh',
+          overflowY: 'auto',
           background: '#ffffff',
           border: '1px solid #1a1a1a',
           padding: '2rem',
@@ -105,7 +127,7 @@ export default function AuthModal() {
       >
         {/* Close Button */}
         <button
-          onClick={() => setAuthModalOpen(false)}
+          onClick={handleClose}
           style={{
             position: 'absolute',
             right: '1rem',
@@ -351,6 +373,122 @@ export default function AuthModal() {
             </div>
           </div>
 
+          {isSignUp && (
+            <div
+              style={{
+                border: '1px solid var(--border-subtle)',
+                background: '#fafafa',
+                padding: '0.75rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    fontSize: '0.76rem',
+                    fontWeight: '600',
+                    color: '#1a1a1a',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={privacyAgreed}
+                    onChange={(e) => {
+                      setPrivacyAgreed(e.target.checked);
+                      if (e.target.checked && errorMsg === '개인정보처리방침에 동의해 주세요.') {
+                        setErrorMsg(null);
+                      }
+                    }}
+                    style={{ width: '15px', height: '15px', accentColor: '#1a1a1a', cursor: 'pointer' }}
+                  />
+                  <span>
+                    <span style={{ color: '#cf222e', marginRight: '0.2rem' }}>(필수)</span>
+                    개인정보처리방침 동의
+                  </span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPrivacyPolicy((prev) => !prev)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    padding: '0.15rem 0.25rem',
+                    fontSize: '0.72rem',
+                    fontWeight: '600',
+                    color: 'var(--text-secondary)',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.2rem',
+                    textDecoration: 'underline',
+                  }}
+                >
+                  {showPrivacyPolicy ? '접기' : '내용 보기'}
+                  {showPrivacyPolicy ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+              </div>
+
+              {showPrivacyPolicy && (
+                <div
+                  style={{
+                    marginTop: '0.65rem',
+                    padding: '0.7rem',
+                    background: '#ffffff',
+                    border: '1px solid #d0d7de',
+                    maxHeight: '170px',
+                    overflowY: 'auto',
+                    fontSize: '0.72rem',
+                    color: 'var(--text-secondary)',
+                    lineHeight: '1.6',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontWeight: '700',
+                      color: '#1a1a1a',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
+                      marginBottom: '0.45rem',
+                    }}
+                  >
+                    <ShieldCheck size={13} /> PyQuests 개인정보처리방침
+                  </div>
+                  <p style={{ marginBottom: '0.45rem' }}>
+                    <strong>1. 수집하는 개인정보 항목</strong>
+                    <br />
+                    이메일 주소, 닉네임, (이메일 가입 시) 비밀번호(암호화 저장), 서비스 이용 기록(문제 풀이 기록, 학습 진도, 퀴즈 응답, 오답노트, 1:1 문의 내역)
+                  </p>
+                  <p style={{ marginBottom: '0.45rem' }}>
+                    <strong>2. 수집 및 이용 목적</strong>
+                    <br />
+                    회원 식별 및 로그인 인증, 클라우드 학습 진도·스트릭 동기화, 리더보드 표시(닉네임·풀이 수·스트릭만 공개하며 이메일은 비공개), 고객센터 1:1 문의 응대
+                  </p>
+                  <p style={{ marginBottom: '0.45rem' }}>
+                    <strong>3. 보유 및 이용 기간</strong>
+                    <br />
+                    회원 탈퇴 시 또는 수집·이용 목적 달성 시 지체 없이 파기합니다. 단, 관련 법령에 따라 보존이 필요한 경우 해당 기간 동안 보관합니다.
+                  </p>
+                  <p style={{ marginBottom: '0.45rem' }}>
+                    <strong>4. 처리 위탁 및 안전성 확보</strong>
+                    <br />
+                    인증 및 데이터 저장을 위해 Supabase 클라우드 서비스를 이용하며, 행 수준 보안(RLS)을 적용하여 이메일 등 개인정보의 무단 접근을 방지합니다.
+                  </p>
+                  <p style={{ marginBottom: 0 }}>
+                    <strong>5. 이용자의 권리 및 문의</strong>
+                    <br />
+                    이용자는 언제든지 닉네임 수정, 개인정보 열람·정정·삭제 및 회원 탈퇴를 요청할 수 있으며, 앱 내 1:1 문의 게시판을 통해 접수하실 수 있습니다.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             type="submit"
             className="btn-primary"
@@ -374,6 +512,8 @@ export default function AuthModal() {
               setIsSignUp(!isSignUp);
               setErrorMsg(null);
               setInfoMsg(null);
+              setPrivacyAgreed(false);
+              setShowPrivacyPolicy(false);
             }}
             style={{
               background: 'transparent',
