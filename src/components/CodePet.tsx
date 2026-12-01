@@ -233,20 +233,10 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
       setWardrobe(nextWardrobe);
       writeStoredWardrobe(user?.id, nextWardrobe);
       if (previewItem?.slot === item.slot) setPreviewItem(null);
-      setBubble(`${item.name} 장착 완료! 어때요? ✨`);
-      setFx('heart');
-      triggerAnim('hop');
       return;
     }
 
     setPreviewItem((prev) => (prev?.id === item.id ? null : item));
-    const need = Math.max(0, item.price - availableXp);
-    setBubble(
-      need === 0
-        ? `${item.name} 너무 잘 어울려요! 지금 바로 구매할 수 있어요 🛍️`
-        : `${item.name} 미리보기! ${need.toLocaleString()} XP만 더 모으면 살 수 있어요 💪`,
-    );
-    triggerAnim('hop');
   };
 
   const handleBuyPreview = (item: WardrobeItem) => {
@@ -259,8 +249,6 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
     writeStoredWardrobe(user?.id, nextWardrobe);
     setPreviewItem(null);
     setBubble(`🎉 ${item.name} 구매 & 착용 완료!`);
-    setFx('star');
-    triggerAnim('dance');
   };
 
   const { stage, element, mood, canChooseElement, isCustomElement } = state;
@@ -272,7 +260,7 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
   return (
     <div
       className="glass-card code-pet-card avatar-studio-card"
-      style={{ borderLeft: `4px solid ${element.shade}` }}
+      style={{ borderTop: `4px solid ${element.shade}` }}
     >
       {/* Top Row: Clean Square Character Stage + Character Info & XP Wallet */}
       <div className="avatar-top-row">

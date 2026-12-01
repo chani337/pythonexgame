@@ -204,7 +204,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     accent: '#eef3f8',
     image: '/avatar/items/face_glasses.webp',
     wearImage: '/avatar/items/face_glasses_wear.webp',
-    placement: { cx: 50, cy: 46.5, w: 27.5 },
+    placement: { cx: 50, cy: 48.2, w: 28 },
   },
   {
     id: 'face_sunglasses',
