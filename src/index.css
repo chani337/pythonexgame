@@ -1916,8 +1916,80 @@ html.dark-mode .snowball-game-stage {
 .tag-price {
   color: var(--text-muted);
 }
+.avatar-presets-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border-subtle);
+}
+.avatar-presets-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.avatar-presets-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+  margin-right: 0.15rem;
+}
+.avatar-preset-pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+}
+.avatar-preset-pill.saved {
+  border-color: #1a1a1a;
+}
+.avatar-preset-load,
+.avatar-preset-save,
+.avatar-card-dl-btn {
+  border: none;
+  background: transparent;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.22rem 0.45rem;
+  cursor: pointer;
+  color: #1a1a1a;
+  line-height: 1.2;
+}
+.avatar-preset-load:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+.avatar-preset-save {
+  border-left: 1px solid var(--border-subtle);
+  color: #0969da;
+  background: #f8fbff;
+}
+.avatar-preset-save:hover {
+  background: #e7f5ff;
+}
+.avatar-card-dl-btn {
+  border: 1px solid #1a1a1a;
+  background: #ffffff;
+  padding: 0.24rem 0.58rem;
+}
+.avatar-card-dl-btn:hover {
+  background: #1a1a1a;
+  color: #ffffff;
+}
+.avatar-mini-badge {
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+button:hover > .avatar-mini-badge {
+  border-color: #1a1a1a !important;
+}
+
 html.dark-mode .avatar-stage-box,
-html.dark-mode .avatar-item-thumb {
+html.dark-mode .avatar-item-thumb,
+html.dark-mode .avatar-mini-badge {
   filter: invert(1) hue-rotate(180deg);
 }
 

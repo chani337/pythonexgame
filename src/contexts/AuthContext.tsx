@@ -14,6 +14,13 @@ import { isProfaneOrForbidden } from '../utils/profanityFilter';
 import { problems } from '../data/problems';
 import { totalXp } from '../utils/levels';
 import { addPending, PENDING_SAVES_EVENT, readPending, removePending } from '../utils/pendingSaves';
+import {
+  mergeWardrobes,
+  readStoredWardrobe,
+  sanitizePublicEquipped,
+  writeStoredWardrobe,
+} from '../utils/petWardrobe';
+import type { EquippedWardrobe, StoredWardrobe } from '../utils/petWardrobe';
 
 export interface UserProfile {
   id: string;
@@ -35,6 +42,8 @@ export interface UserProfile {
   // write these, but a trigger refuses any the user's XP hasn't unlocked.
   title_id?: string | null;
   name_color?: string | null;
+  avatar_equipped?: EquippedWardrobe | null;
+  avatar_wardrobe?: StoredWardrobe | null;
 }
 
 export interface LeaderboardUser {
@@ -51,6 +60,7 @@ export interface LeaderboardUser {
   tier_xp?: number;
   title_id?: string | null;
   name_color?: string | null;
+  avatar_equipped?: EquippedWardrobe | null;
 }
 
 export interface ActivityEvent {
@@ -102,6 +112,9 @@ const SCOPED_KEY_PREFIXES = [
   'pyquests_display_name_',
   'pyquests_solve_days_',
   'pyquests_snowball_best_',
+  'pyquests_avatar_wardrobe_',
+  'pyquests_pet_name_',
+  'pyquests_pet_element_',
 ];
 
 // On a shared/public computer, whoever logged in before us (or forgot to
@@ -231,6 +244,8 @@ interface AuthContextType {
   updateDisplayName: (newDisplayName: string) => Promise<{ error?: any }>;
   // Equip a title / name color (null to take it off). Logged-in users only.
   updateCosmetics: (changes: { title_id?: string | null; name_color?: string | null }) => Promise<{ error?: string }>;
+  // Persist wardrobe + equipped outfit locally and sync to Supabase Auth & profiles.
+  syncAvatarWardrobe: (wardrobe: StoredWardrobe) => Promise<void>;
   // First wrong pick on a quiz problem: in the 대항전 only a quiz answered
   // right first time counts. Logged-in users only; repeats are ignored.
   logQuizMiss: (problemId: string) => void;
@@ -312,7 +327,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem('pyquests_last_user_email', session.user.email);
         }
         purgeOtherAccountsLocalStorage(session.user.id);
-        fetchProfile(session.user.id, session.user.email || '');
+        fetchProfile(session.user.id, session.user.email || '', session.user.user_metadata);
       } else {
         // Landing with no session: there is nothing left to restore, so the
         // "who was last here" hints have no job and shouldn't outlive the
@@ -335,7 +350,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem('pyquests_last_user_email', session.user.email);
         }
         purgeOtherAccountsLocalStorage(session.user.id);
-        fetchProfile(session.user.id, session.user.email || '');
+        fetchProfile(session.user.id, session.user.email || '', session.user.user_metadata);
       } else {
         // Landing with no session: there is nothing left to restore, so the
         // "who was last here" hints have no job and shouldn't outlive the
@@ -399,7 +414,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void signOut('idle');
   });
 
-  const fetchProfile = async (userId: string, userEmail: string) => {
+  const fetchProfile = async (
+    userId: string,
+    userEmail: string,
+    userMeta?: Record<string, unknown>,
+  ) => {
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -407,15 +426,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq('id', userId)
         .single();
 
+      // Merge cloud wardrobe (profiles.avatar_wardrobe or user_metadata.pyquests_wardrobe) with local storage
+      const localWardrobe = readStoredWardrobe(userId);
+      const remoteWardrobeRaw =
+        (data as any)?.avatar_wardrobe ?? userMeta?.pyquests_wardrobe ?? null;
+      const mergedWardrobe = mergeWardrobes(localWardrobe, remoteWardrobeRaw);
+      writeStoredWardrobe(userId, mergedWardrobe);
+
       if (error || !data) {
         // Upsert profile if missing or error
-        const newProf = {
+        const newProf: UserProfile = {
           id: userId,
           email: userEmail,
           display_name: userEmail.split('@')[0],
           streak: 0,
           last_solved_date: null,
           sandbox_runs: 0,
+          avatar_equipped: mergedWardrobe.equipped,
+          avatar_wardrobe: mergedWardrobe,
         };
         // streak / last_solved_date / solved_count are derived server-side
         // from user_solved_problems (migration 001) -- sending them is
@@ -427,7 +455,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         );
         setProfile(newProf);
       } else {
-        setProfile(data);
+        setProfile({
+          ...data,
+          avatar_equipped: data.avatar_equipped
+            ? sanitizePublicEquipped(data.avatar_equipped)
+            : mergedWardrobe.equipped,
+          avatar_wardrobe: mergedWardrobe,
+        });
+        // If profiles doesn't have avatar_equipped synced yet, push quietly in background
+        if (!data.avatar_equipped) {
+          void supabase
+            .from('profiles')
+            .update({
+              avatar_equipped: mergedWardrobe.equipped,
+              avatar_wardrobe: mergedWardrobe,
+            })
+            .eq('id', userId);
+        }
       }
 
       // Runs on both paths. It used to live only in the `else`, so a brand-new
@@ -615,9 +659,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // arbitrary slice of rows on every call, making counts flap on
         // every refresh. The view's aggregate always returns exactly one
         // row per profile, so it can never be truncated like that.
-        const { data: profData, error: profErr } = await supabase
+        const primaryRes = await supabase
           .from('leaderboard_public')
-          .select('id, display_name, streak, solved_count, xp, title_id, name_color');
+          .select('id, display_name, streak, solved_count, xp, title_id, name_color, avatar_equipped');
+
+        let profData: any[] | null = primaryRes.data;
+        let profErr = primaryRes.error;
+
+        if (profErr) {
+          // Graceful fallback before migrations/007_avatar_wardrobe.sql is applied
+          const fallbackRes = await supabase
+            .from('leaderboard_public')
+            .select('id, display_name, streak, solved_count, xp, title_id, name_color');
+          profData = fallbackRes.data;
+          profErr = fallbackRes.error;
+        }
 
         if (!profErr && profData) {
           profData.forEach((item: any) => {
@@ -630,6 +686,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               xp: item.xp || 0,
               title_id: item.title_id,
               name_color: item.name_color,
+              avatar_equipped: item.avatar_equipped ? sanitizePublicEquipped(item.avatar_equipped) : null,
             };
           });
         } else if (profErr) {
@@ -659,6 +716,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const userStreak = profile?.streak || parseInt(localStorage.getItem(`pyquests_streak_${activeUserId}`) || '0', 10);
 
       if (!isActiveUserExcluded) {
+        const selfEquipped =
+          profile?.avatar_equipped ?? readStoredWardrobe(user?.id).equipped;
         const existingIndex = formatted.findIndex((u) => u.id === activeUserId || (u.email && activeUserEmail && u.email.toLowerCase() === activeUserEmail.toLowerCase()));
         if (existingIndex !== -1) {
           // Logged-in users already have a DB row here -- trust it as-is.
@@ -673,6 +732,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             formatted[existingIndex].xp = Math.max(formatted[existingIndex].xp || 0, localXp);
             formatted[existingIndex].streak = Math.max(formatted[existingIndex].streak || 0, userStreak);
           }
+          if (!formatted[existingIndex].avatar_equipped) {
+            formatted[existingIndex].avatar_equipped = selfEquipped;
+          }
         } else if (localSolvedCount > 0 || userStreak > 0 || user) {
           formatted.push({
             id: activeUserId,
@@ -683,6 +745,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             xp: localXp,
             title_id: profile?.title_id,
             name_color: profile?.name_color,
+            avatar_equipped: selfEquipped,
           });
         }
       }
@@ -1258,6 +1321,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {};
   };
 
+  const syncAvatarWardrobe = async (nextWardrobe: StoredWardrobe) => {
+    const stamped: StoredWardrobe = {
+      ...nextWardrobe,
+      updatedAt: Date.now(),
+    };
+    writeStoredWardrobe(user?.id, stamped);
+
+    // Update own profile & leaderboard entry optimistically for instant UI reflection
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            avatar_equipped: stamped.equipped,
+            avatar_wardrobe: stamped,
+          }
+        : prev,
+    );
+    const activeId = user?.id || localStorage.getItem('pyquests_last_user_id') || 'local_runner';
+    setLeaderboard((prev) =>
+      prev.map((row) =>
+        row.id === activeId ? { ...row, avatar_equipped: stamped.equipped } : row,
+      ),
+    );
+
+    if (!user || !isSupabaseConfigured) return;
+
+    try {
+      // 1) Sync via GoTrue user_metadata (works out-of-the-box without DB DDL)
+      void supabase.auth.updateUser({
+        data: { pyquests_wardrobe: stamped },
+      });
+      // 2) Sync to public.profiles so global leaderboard & inspect modal show the new outfit
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          avatar_equipped: stamped.equipped,
+          avatar_wardrobe: stamped,
+        })
+        .eq('id', user.id);
+      if (!error) {
+        void refreshLeaderboard();
+      }
+    } catch {
+      // Offline / transient network errors are safely preserved in localStorage.
+    }
+  };
+
   const updateDisplayName = async (newDisplayName: string) => {
     if (!user) {
       setAuthModalOpen(true);
@@ -1386,6 +1496,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fetchUserQuizAnswers,
         updateDisplayName,
         updateCosmetics,
+        syncAvatarWardrobe,
         logQuizMiss,
         logAnswerView,
         pendingSaveCount,

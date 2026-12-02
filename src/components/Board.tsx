@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { MessageCircle, Plus, ArrowLeft, Send, Lock } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
+import { sanitizePublicEquipped } from '../utils/petWardrobe';
+import type { EquippedWardrobe } from '../utils/petWardrobe';
+import { MiniAvatarBadge, useSelfEquipped } from './AvatarShowcase';
 
 interface BoardPost {
   id: string;
@@ -28,6 +31,8 @@ export default function Board() {
 
   const [posts, setPosts] = useState<BoardPost[]>([]);
   const [authorNames, setAuthorNames] = useState<Record<string, string>>({});
+  const [authorAvatars, setAuthorAvatars] = useState<Record<string, EquippedWardrobe>>({});
+  const selfEquipped = useSelfEquipped();
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'list' | 'detail' | 'new'>('list');
   const [selectedPost, setSelectedPost] = useState<BoardPost | null>(null);
@@ -48,12 +53,28 @@ export default function Board() {
       if (isAdmin) {
         const userIds = Array.from(new Set(data.map((p: BoardPost) => p.user_id)));
         if (userIds.length > 0) {
-          const { data: profs } = await supabase.from('leaderboard_public').select('id, display_name').in('id', userIds);
+          const firstRes = await supabase
+            .from('leaderboard_public')
+            .select('id, display_name, avatar_equipped')
+            .in('id', userIds);
+          let profRows: any[] = firstRes.data || [];
+          if (firstRes.error) {
+            const fallbackRes = await supabase
+              .from('leaderboard_public')
+              .select('id, display_name')
+              .in('id', userIds);
+            profRows = fallbackRes.data || [];
+          }
           const map: Record<string, string> = {};
-          (profs || []).forEach((p: any) => {
+          const avMap: Record<string, EquippedWardrobe> = {};
+          profRows.forEach((p: any) => {
             map[p.id] = p.display_name;
+            if (p.avatar_equipped) {
+              avMap[p.id] = sanitizePublicEquipped(p.avatar_equipped);
+            }
           });
           setAuthorNames(map);
+          setAuthorAvatars(avMap);
         }
       }
     }
@@ -170,6 +191,10 @@ export default function Board() {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+                    <MiniAvatarBadge
+                      equipped={user && post.user_id === user.id ? selfEquipped : authorAvatars[post.user_id]}
+                      size={28}
+                    />
                     <Lock size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
                     <span style={{ fontSize: '0.88rem', fontWeight: '600', color: '#1a1a1a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {post.title}

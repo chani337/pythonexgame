@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { X, User, Check, AlertCircle } from 'lucide-react';
+import { X, Check, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { MiniAvatarBadge, useSelfEquipped } from './AvatarShowcase';
 
 interface ProfileEditModalProps {
   isOpen: boolean;
@@ -9,6 +10,7 @@ interface ProfileEditModalProps {
 
 export default function ProfileEditModal({ isOpen, onClose }: ProfileEditModalProps) {
   const { user, profile, updateDisplayName, setAuthModalOpen } = useAuth();
+  const selfEquipped = useSelfEquipped();
   const currentName = profile?.display_name || user?.email?.split('@')[0] || '러너';
   const [displayName, setDisplayName] = useState(currentName);
   const [loading, setLoading] = useState(false);
@@ -90,20 +92,7 @@ export default function ProfileEditModal({ isOpen, onClose }: ProfileEditModalPr
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                backgroundColor: '#f3f4f6',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#111827',
-              }}
-            >
-              <User size={20} />
-            </div>
+            <MiniAvatarBadge equipped={selfEquipped} size={42} highlight />
             <div>
               <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#111827', margin: 0 }}>닉네임 변경</h3>
               <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: 0, marginTop: '2px' }}>

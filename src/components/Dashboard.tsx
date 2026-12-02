@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Home, Gift, Trophy, TrendingUp, BookOpen, ChevronRight, Edit3, Shuffle, Lightbulb, Megaphone, Users, Activity, ExternalLink, Copy, Check, LogIn, UserPlus, UserCheck, Smartphone, X } from 'lucide-react';
+import { Home, Gift, Trophy, TrendingUp, BookOpen, ChevronRight, Edit3, Shuffle, Lightbulb, Megaphone, Users, Activity, ExternalLink, Copy, Check, LogIn, UserPlus, Smartphone, X } from 'lucide-react';
 import type { Problem } from '../data/problems';
 import { useAuth } from '../contexts/AuthContext';
 import type { LeaderboardUser } from '../contexts/AuthContext';
@@ -11,6 +11,9 @@ import ContestBoard from './ContestBoard';
 import ChristmasTree from './ChristmasTree';
 import LevelCard from './LevelCard';
 import CodePet from './CodePet';
+import { AvatarInspectModal, MiniAvatarBadge, useSelfEquipped } from './AvatarShowcase';
+import type { AvatarInspectTarget } from './AvatarShowcase';
+import { sanitizePublicEquipped } from '../utils/petWardrobe';
 import { levelFor, nextTier, tierFor, totalXp } from '../utils/levels';
 import { nameStyle, titleById } from '../utils/cosmetics';
 import { triviaItems } from '../data/trivia';
@@ -54,21 +57,26 @@ const RANKING_TABS: { id: RankingMode; label: string }[] = [
 async function fetchFilteredLeaderboard(mode: RankingMode): Promise<LeaderboardUser[]> {
   if (mode === 'all') return [];
 
-  const query =
-    mode === 'week'
-      ? supabase
-          .from('weekly_leaderboard_public')
-          .select('id, display_name, streak, solved_count, xp, total_xp, title_id, name_color')
-      : supabase
-          .from('language_leaderboard_public')
-          .select('id, display_name, streak, solved_count, xp, total_xp, title_id, name_color')
-          .eq('language', mode);
+  const runQuery = (withAvatar: boolean) => {
+    const cols = withAvatar
+      ? 'id, display_name, streak, solved_count, xp, total_xp, title_id, name_color, avatar_equipped'
+      : 'id, display_name, streak, solved_count, xp, total_xp, title_id, name_color';
+    const base =
+      mode === 'week'
+        ? supabase.from('weekly_leaderboard_public').select(cols)
+        : supabase.from('language_leaderboard_public').select(cols).eq('language', mode);
+    return base
+      .order('xp', { ascending: false })
+      .order('solved_count', { ascending: false })
+      .order('streak', { ascending: false })
+      .limit(10);
+  };
 
-  const { data, error } = await query
-    .order('xp', { ascending: false })
-    .order('solved_count', { ascending: false })
-    .order('streak', { ascending: false })
-    .limit(10);
+  let res = await runQuery(true);
+  if (res.error) {
+    res = await runQuery(false);
+  }
+  const { data, error } = res;
 
   if (error || !data) return [];
 
@@ -82,6 +90,7 @@ async function fetchFilteredLeaderboard(mode: RankingMode): Promise<LeaderboardU
     tier_xp: row.total_xp || 0,
     title_id: row.title_id,
     name_color: row.name_color,
+    avatar_equipped: row.avatar_equipped ? sanitizePublicEquipped(row.avatar_equipped) : null,
   }));
 }
 
@@ -188,10 +197,11 @@ function readDashboardTab(): DashboardTab {
 // the tab row there (hidden on desktop, where the sidebar has them).
 function MobileAccountButtons() {
   const { user, profile, openAuthModal } = useAuth();
+  const selfEquipped = useSelfEquipped();
   if (user) {
     return (
-      <span className="mobile-only dash-account-name" title="로그인됨">
-        <UserCheck size={14} color="#0969da" style={{ flexShrink: 0 }} />
+      <span className="mobile-only dash-account-name" title="로그인됨" style={{ gap: '0.4rem' }}>
+        <MiniAvatarBadge equipped={selfEquipped} size={22} />
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {profile?.display_name || user.email?.split('@')[0]}
         </span>
@@ -1313,7 +1323,9 @@ export default function Dashboard({
 
 function LeaderboardWidget() {
   const { leaderboard, isConfigured, setAuthModalOpen, user, profile } = useAuth();
+  const selfEquipped = useSelfEquipped();
   const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [inspectTarget, setInspectTarget] = useState<AvatarInspectTarget | null>(null);
   const [mode, setMode] = useState<RankingMode>('all');
   // The weekly tab is shown to admins only. This hides the tab, it doesn't
   // protect the data: weekly_leaderboard_public stays readable, the same way
@@ -1436,6 +1448,22 @@ function LeaderboardWidget() {
             const isSelf = isSelfUser(item);
             const tier = tierFor(item.tier_xp ?? item.xp ?? 0);
             const title = titleById(item.title_id);
+            const rowEquipped = isSelf
+              ? selfEquipped
+              : (item.avatar_equipped ?? null);
+            const openInspect = () =>
+              setInspectTarget({
+                displayName: item.display_name,
+                equipped: rowEquipped,
+                xp: item.xp ?? 0,
+                tierXp: item.tier_xp ?? item.xp ?? 0,
+                solvedCount: item.solved_count,
+                streak: item.streak,
+                titleId: item.title_id,
+                nameColor: item.name_color,
+                rank: index + 1,
+                isSelf,
+              });
             return (
               <div
                 key={item.id || index}
@@ -1443,12 +1471,14 @@ function LeaderboardWidget() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  padding: '0.75rem 1rem',
+                  padding: '0.65rem 1rem',
                   background: isSelf ? '#f4fbf7' : '#ffffff',
                   border: isSelf ? '1px solid #1a1a1a' : '1px solid var(--border-subtle)',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
                   <span
                     style={{
                       fontFamily: 'var(--font-mono)',
@@ -1460,6 +1490,13 @@ function LeaderboardWidget() {
                   >
                     #{index + 1}
                   </span>
+                  <MiniAvatarBadge
+                    equipped={rowEquipped}
+                    size={38}
+                    highlight={isSelf}
+                    onClick={openInspect}
+                    title={`${item.display_name}님의 캐릭터 코디 보기`}
+                  />
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <span title={`${tier.name} 등급`} style={{ fontSize: '0.95rem' }}>{tier.icon}</span>
                     {title && (
@@ -1467,9 +1504,22 @@ function LeaderboardWidget() {
                         {title.icon} {title.name}
                       </span>
                     )}
-                    <span style={{ fontSize: '0.82rem', fontWeight: '800', ...nameStyle(item.name_color) }}>
+                    <button
+                      type="button"
+                      onClick={openInspect}
+                      title={`${item.display_name}님의 캐릭터 코디 보기`}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        fontSize: '0.82rem',
+                        fontWeight: '800',
+                        ...nameStyle(item.name_color),
+                      }}
+                    >
                       {item.display_name}
-                    </span>
+                    </button>
                     {isSelf && <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0969da' }}>(나)</span>}
                     {isSelf && (
                       <button
@@ -1491,7 +1541,22 @@ function LeaderboardWidget() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '1.25rem', fontSize: '0.78rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.78rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    onClick={openInspect}
+                    style={{
+                      background: '#f8f9fa',
+                      border: '1px solid var(--border-subtle)',
+                      color: '#1a1a1a',
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      padding: '0.2rem 0.45rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    👗 코디 보기
+                  </button>
                   <span style={{ color: '#a66908', fontWeight: '600' }}>🔥 {item.streak}일 연속</span>
                   <span style={{ color: 'var(--text-secondary)', fontWeight: '600' }}>{item.solved_count}문제</span>
                   <span style={{ color: '#1a1a1a', fontWeight: '800', minWidth: '4.5rem', textAlign: 'right' }}>{(item.xp ?? 0).toLocaleString()} XP</span>
@@ -1513,6 +1578,11 @@ function LeaderboardWidget() {
       <ProfileEditModal
         isOpen={profileEditOpen}
         onClose={() => setProfileEditOpen(false)}
+      />
+
+      <AvatarInspectModal
+        target={inspectTarget}
+        onClose={() => setInspectTarget(null)}
       />
     </div>
   );

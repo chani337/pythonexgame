@@ -415,7 +415,7 @@ export default function AuthModal() {
               </span>
             </label>
 
-            {/* Google OAuth Login / Sign-up Button */}
+            {/* Google OAuth Login Button */}
             <button
               type="button"
               onClick={handleGoogleSignIn}

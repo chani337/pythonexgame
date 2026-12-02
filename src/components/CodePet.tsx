@@ -18,12 +18,14 @@ import {
   availableXpFor,
   DEFAULT_EQUIPPED,
   ITEM_BY_ID,
+  PRESET_SLOT_COUNT,
   readStoredWardrobe,
+  WARDROBE_CHANGED_EVENT,
   WARDROBE_ITEMS,
   WARDROBE_SLOTS,
-  writeStoredWardrobe,
 } from '../utils/petWardrobe';
 import type { EquippedWardrobe, StoredWardrobe, WardrobeItem, WardrobeSlot } from '../utils/petWardrobe';
+import { exportAvatarCardPng } from '../utils/avatarCardExport';
 import { kstDate } from '../utils/winterEvent';
 import { AvatarItemThumb, ChibiPaperDoll } from './AvatarRig';
 
@@ -76,8 +78,9 @@ function readStoredCareCount(userId?: string | null): number {
 }
 
 export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePetProps) {
-  const { user } = useAuth();
+  const { user, profile, syncAvatarWardrobe } = useAuth();
   const [solvedAt, setSolvedAt] = useState<string[]>([]);
+  const [exportingCard, setExportingCard] = useState(false);
   const [tap, setTap] = useState(0);
   const [petCount, setPetCount] = useState(0);
   const [playCount, setPlayCount] = useState(0);
@@ -107,6 +110,13 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
     setPreviewItem(null);
     setTrackPickerOpen(false);
     setEditingName(false);
+  }, [user?.id]);
+
+  // Refresh local state whenever cloud wardrobe merge completes in AuthContext
+  useEffect(() => {
+    const onSync = () => setWardrobe(readStoredWardrobe(user?.id));
+    window.addEventListener(WARDROBE_CHANGED_EVENT, onSync);
+    return () => window.removeEventListener(WARDROBE_CHANGED_EVENT, onSync);
   }, [user?.id]);
 
   useEffect(() => {
@@ -229,7 +239,7 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
         equipped: { ...wardrobe.equipped, [item.slot]: item.id },
       };
       setWardrobe(nextWardrobe);
-      writeStoredWardrobe(user?.id, nextWardrobe);
+      void syncAvatarWardrobe(nextWardrobe);
       if (previewItem?.slot === item.slot) setPreviewItem(null);
       return;
     }
@@ -240,11 +250,12 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
   const handleBuyPreview = (item: WardrobeItem) => {
     if (ownedSet.has(item.id) || availableXp < item.price) return;
     const nextWardrobe: StoredWardrobe = {
+      ...wardrobe,
       ownedIds: [...wardrobe.ownedIds, item.id],
       equipped: { ...wardrobe.equipped, [item.slot]: item.id },
     };
     setWardrobe(nextWardrobe);
-    writeStoredWardrobe(user?.id, nextWardrobe);
+    void syncAvatarWardrobe(nextWardrobe);
     setPreviewItem(null);
     setBubble(`🎉 ${item.name} 구매 & 착용 완료!`);
   };
@@ -255,8 +266,58 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
       equipped: { ...DEFAULT_EQUIPPED },
     };
     setWardrobe(nextWardrobe);
-    writeStoredWardrobe(user?.id, nextWardrobe);
+    void syncAvatarWardrobe(nextWardrobe);
     setPreviewItem(null);
+  };
+
+  const handleSavePreset = (slotIdx: number) => {
+    const currentPresets = Array.from(
+      { length: PRESET_SLOT_COUNT },
+      (_, i) => wardrobe.presets?.[i] ?? null,
+    );
+    currentPresets[slotIdx] = { ...wardrobe.equipped };
+    const nextWardrobe: StoredWardrobe = {
+      ...wardrobe,
+      presets: currentPresets,
+    };
+    setWardrobe(nextWardrobe);
+    void syncAvatarWardrobe(nextWardrobe);
+    setBubble(`📌 룩북 ${slotIdx + 1}번 슬롯에 현재 코디를 저장했어요!`);
+  };
+
+  const handleLoadPreset = (slotIdx: number) => {
+    const saved = wardrobe.presets?.[slotIdx];
+    if (!saved) return;
+    const nextWardrobe: StoredWardrobe = {
+      ...wardrobe,
+      equipped: { ...saved },
+    };
+    setWardrobe(nextWardrobe);
+    void syncAvatarWardrobe(nextWardrobe);
+    setPreviewItem(null);
+    setBubble(`✨ 룩북 ${slotIdx + 1}번 코디로 갈아입었어요!`);
+  };
+
+  const handleDownloadCard = async () => {
+    if (exportingCard) return;
+    setExportingCard(true);
+    try {
+      const ownerName =
+        profile?.display_name || user?.email?.split('@')[0] || '게스트 러너';
+      await exportAvatarCardPng({
+        equipped: displayedEquipped,
+        petName,
+        ownerName,
+        level,
+        solvedCount: state.solved,
+        elementLabel: stage.id === 'egg' ? '입문자' : `${element.name} 코더`,
+      });
+      setBubble('📸 내 코디 카드를 이미지로 저장했어요!');
+    } catch {
+      setBubble('이미지 저장 중 문제가 생겼어요. 다시 눌러 주세요.');
+    } finally {
+      setExportingCard(false);
+    }
   };
 
   const { stage, element, mood, canChooseElement, isCustomElement } = state;
@@ -446,6 +507,54 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
             <p className="avatar-wallet-note">
               문제를 풀어 얻은 XP로 상의·하의·신발·헤어·표정·모자·안경·소품을 구매해 꾸며 보세요. (랭킹·레벨 XP는 줄어들지 않아요)
             </p>
+
+            {/* 3 Lookbook Preset Slots + 1-Click Character Card PNG Export */}
+            <div className="avatar-presets-bar">
+              <div className="avatar-presets-group" role="group" aria-label="코디 룩북 슬롯">
+                <span className="avatar-presets-label">📌 룩북</span>
+                {Array.from({ length: PRESET_SLOT_COUNT }, (_, idx) => {
+                  const hasSaved = Boolean(wardrobe.presets?.[idx]);
+                  return (
+                    <span
+                      key={idx}
+                      className={`avatar-preset-pill${hasSaved ? ' saved' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="avatar-preset-load"
+                        disabled={!hasSaved}
+                        onClick={() => handleLoadPreset(idx)}
+                        title={
+                          hasSaved
+                            ? `룩북 ${idx + 1}번 코디 불러오기`
+                            : `오른쪽 '저장'을 눌러 ${idx + 1}번 슬롯에 코디를 등록하세요`
+                        }
+                      >
+                        {hasSaved ? `✨ 룩${idx + 1}` : `빈슬롯${idx + 1}`}
+                      </button>
+                      <button
+                        type="button"
+                        className="avatar-preset-save"
+                        onClick={() => handleSavePreset(idx)}
+                        title={`현재 착용 중인 코디를 룩북 ${idx + 1}번에 저장`}
+                      >
+                        저장
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                className="avatar-card-dl-btn"
+                onClick={handleDownloadCard}
+                disabled={exportingCard}
+                title="내 캐릭터 코디 카드를 PNG 이미지로 다운로드"
+              >
+                {exportingCard ? '저장 중...' : '📸 코디 카드 저장'}
+              </button>
+            </div>
           </div>
 
           {canChooseElement && trackPickerOpen && (

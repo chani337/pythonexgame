@@ -6,6 +6,7 @@ import { useDarkMode } from '../hooks/useDarkMode';
 import { openInstallGuide } from '../utils/installApp';
 import { supabase } from '../lib/supabase';
 import ProfileEditModal from './ProfileEditModal';
+import { AvatarInspectModal, MiniAvatarBadge, useSelfEquipped } from './AvatarShowcase';
 import { isWinterDecorSeason } from '../utils/winterEvent';
 
 // 관리자에게만 보이는, 답변 대기 중인 고객센터 문의 수 배지.
@@ -54,6 +55,8 @@ export default function Sidebar({
   const progressPercent = Math.round((solvedCount / totalCount) * 100) || 0;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileEditModalOpen, setProfileEditModalOpen] = useState(false);
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const selfEquipped = useSelfEquipped();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     const saved = localStorage.getItem('pyquests_sidebar_collapsed');
     return saved !== null ? JSON.parse(saved) : false;
@@ -308,8 +311,14 @@ export default function Sidebar({
             {user ? (
               <div style={{ textAlign: isCollapsed ? 'center' : 'left' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: isCollapsed ? 'center' : 'space-between', gap: '0.4rem', fontSize: '0.78rem', fontWeight: '700', color: '#1a1a1a' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <UserCheck size={14} color="#0969da" style={{ flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <MiniAvatarBadge
+                      equipped={selfEquipped}
+                      size={32}
+                      highlight
+                      onClick={() => setAvatarModalOpen(true)}
+                      title="내 캐릭터 코디 보기"
+                    />
                     {!isCollapsed && <span>{profile?.display_name || user.email?.split('@')[0]}</span>}
                   </div>
                   {!isCollapsed && (
@@ -813,6 +822,23 @@ export default function Sidebar({
       <ProfileEditModal
         isOpen={profileEditModalOpen}
         onClose={() => setProfileEditModalOpen(false)}
+      />
+
+      <AvatarInspectModal
+        target={
+          avatarModalOpen && user
+            ? {
+                displayName: profile?.display_name || user.email?.split('@')[0] || '러너',
+                equipped: selfEquipped,
+                solvedCount,
+                streak,
+                titleId: profile?.title_id,
+                nameColor: profile?.name_color,
+                isSelf: true,
+              }
+            : null
+        }
+        onClose={() => setAvatarModalOpen(false)}
       />
     </aside>
   );

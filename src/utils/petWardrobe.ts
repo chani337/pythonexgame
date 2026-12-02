@@ -217,9 +217,14 @@ const LEGACY_ID_MAP: Record<string, string[]> = {
   face_glasses: ['face_round_glasses'],
 };
 
+export const PRESET_SLOT_COUNT = 3;
+export const WARDROBE_CHANGED_EVENT = 'pyquests:wardrobe-changed';
+
 export interface StoredWardrobe {
   ownedIds: string[];
   equipped: EquippedWardrobe;
+  presets?: (EquippedWardrobe | null)[];
+  updatedAt?: number;
 }
 
 export function wardrobeStorageKey(userId?: string | null): string {
@@ -239,12 +244,75 @@ export function availableXpFor(earnedXp: number, ownedIds: Iterable<string>): nu
   return Math.max(0, earnedXp - spentXpFor(ownedIds));
 }
 
+/**
+ * Sanitizes a public `avatar_equipped` object (e.g. from another user's leaderboard row)
+ * without requiring an `ownedIds` list, falling back to `DEFAULT_EQUIPPED` per slot.
+ */
+export function sanitizePublicEquipped(raw: unknown): EquippedWardrobe {
+  const equipped: EquippedWardrobe = { ...DEFAULT_EQUIPPED };
+  if (!raw || typeof raw !== 'object') return equipped;
+  const obj = raw as Record<string, unknown>;
+
+  const legacyOutfit = obj.outfit;
+  if (typeof legacyOutfit === 'string' && LEGACY_ID_MAP[legacyOutfit]) {
+    for (const mapped of LEGACY_ID_MAP[legacyOutfit]) {
+      const item = ITEM_BY_ID.get(mapped);
+      if (item) equipped[item.slot] = mapped;
+    }
+  }
+
+  for (const { slot } of WARDROBE_SLOTS) {
+    const val = obj[slot];
+    if (typeof val !== 'string') continue;
+    const resolved = ITEM_BY_ID.has(val) ? val : LEGACY_ID_MAP[val]?.[0];
+    if (resolved) {
+      const item = ITEM_BY_ID.get(resolved);
+      if (item && item.slot === slot) {
+        equipped[slot] = resolved;
+      }
+    }
+  }
+  return equipped;
+}
+
+function sanitizeEquippedWithOwned(rawEquipped: unknown, ownedSet: Set<string>): EquippedWardrobe {
+  const equipped: EquippedWardrobe = { ...DEFAULT_EQUIPPED };
+  if (!rawEquipped || typeof rawEquipped !== 'object') return equipped;
+  const obj = rawEquipped as Record<string, unknown>;
+
+  const legacyOutfit = obj.outfit;
+  if (typeof legacyOutfit === 'string' && LEGACY_ID_MAP[legacyOutfit]) {
+    for (const mapped of LEGACY_ID_MAP[legacyOutfit]) {
+      const item = ITEM_BY_ID.get(mapped);
+      if (item && ownedSet.has(mapped)) equipped[item.slot] = mapped;
+    }
+  }
+  for (const { slot } of WARDROBE_SLOTS) {
+    const val = obj[slot];
+    if (typeof val !== 'string') continue;
+    const resolved = ITEM_BY_ID.has(val) ? val : LEGACY_ID_MAP[val]?.[0];
+    if (resolved) {
+      const item = ITEM_BY_ID.get(resolved);
+      if (item && item.slot === slot && ownedSet.has(resolved)) {
+        equipped[slot] = resolved;
+      }
+    }
+  }
+  return equipped;
+}
+
 export function sanitizeWardrobe(raw: unknown): StoredWardrobe {
   const ownedSet = new Set<string>(DEFAULT_OWNED_IDS);
-  const equipped: EquippedWardrobe = { ...DEFAULT_EQUIPPED };
+  let presets: (EquippedWardrobe | null)[] = [null, null, null];
+  let updatedAt = 0;
 
   if (raw && typeof raw === 'object') {
-    const obj = raw as { ownedIds?: unknown; equipped?: Record<string, unknown> };
+    const obj = raw as {
+      ownedIds?: unknown;
+      equipped?: Record<string, unknown>;
+      presets?: unknown;
+      updatedAt?: unknown;
+    };
     if (Array.isArray(obj.ownedIds)) {
       for (const id of obj.ownedIds) {
         if (typeof id !== 'string') continue;
@@ -255,48 +323,106 @@ export function sanitizeWardrobe(raw: unknown): StoredWardrobe {
         }
       }
     }
-    if (obj.equipped && typeof obj.equipped === 'object') {
-      // Legacy 'outfit' key migration
-      const legacyOutfit = obj.equipped.outfit;
-      if (typeof legacyOutfit === 'string' && LEGACY_ID_MAP[legacyOutfit]) {
-        for (const mapped of LEGACY_ID_MAP[legacyOutfit]) {
-          const item = ITEM_BY_ID.get(mapped);
-          if (item && ownedSet.has(mapped)) equipped[item.slot] = mapped;
-        }
-      }
-      for (const { slot } of WARDROBE_SLOTS) {
-        const val = obj.equipped[slot];
-        if (typeof val !== 'string') continue;
-        const resolved = ITEM_BY_ID.has(val) ? val : LEGACY_ID_MAP[val]?.[0];
-        if (resolved) {
-          const item = ITEM_BY_ID.get(resolved);
-          if (item && item.slot === slot && ownedSet.has(resolved)) {
-            equipped[slot] = resolved;
-          }
-        }
-      }
+    const equipped = sanitizeEquippedWithOwned(obj.equipped, ownedSet);
+    if (Array.isArray(obj.presets)) {
+      const rawPresets = obj.presets as unknown[];
+      presets = Array.from({ length: PRESET_SLOT_COUNT }, (_, idx) => {
+        const p = rawPresets[idx];
+        return p && typeof p === 'object' ? sanitizeEquippedWithOwned(p, ownedSet) : null;
+      });
     }
+    if (typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt)) {
+      updatedAt = obj.updatedAt;
+    }
+    return {
+      ownedIds: [...ownedSet],
+      equipped,
+      presets,
+      updatedAt,
+    };
   }
 
   return {
     ownedIds: [...ownedSet],
+    equipped: { ...DEFAULT_EQUIPPED },
+    presets,
+    updatedAt,
+  };
+}
+
+/**
+ * Merges local and cloud wardrobes without ever losing unlocked items.
+ */
+export function mergeWardrobes(
+  localRaw: unknown,
+  remoteRaw: unknown,
+  maxAllowedXp?: number,
+): StoredWardrobe {
+  const local = sanitizeWardrobe(localRaw);
+  if (!remoteRaw || typeof remoteRaw !== 'object') return local;
+  const remote = sanitizeWardrobe(remoteRaw);
+
+  const unionOwned = new Set<string>([...DEFAULT_OWNED_IDS, ...remote.ownedIds]);
+  for (const id of local.ownedIds) {
+    if (unionOwned.has(id)) continue;
+    if (typeof maxAllowedXp === 'number') {
+      const nextSet = new Set(unionOwned);
+      nextSet.add(id);
+      if (spentXpFor(nextSet) > maxAllowedXp) continue;
+    }
+    unionOwned.add(id);
+  }
+
+  const preferRemote = (remote.updatedAt ?? 0) >= (local.updatedAt ?? 0);
+  const primary = preferRemote ? remote : local;
+  const secondary = preferRemote ? local : remote;
+
+  const equipped = sanitizeEquippedWithOwned(primary.equipped, unionOwned);
+  const presets = Array.from({ length: PRESET_SLOT_COUNT }, (_, idx) => {
+    const chosen = primary.presets?.[idx] ?? secondary.presets?.[idx] ?? null;
+    return chosen ? sanitizeEquippedWithOwned(chosen, unionOwned) : null;
+  });
+
+  return {
+    ownedIds: [...unionOwned],
     equipped,
+    presets,
+    updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
   };
 }
 
 export function readStoredWardrobe(userId?: string | null): StoredWardrobe {
   try {
     const raw = localStorage.getItem(wardrobeStorageKey(userId));
-    if (!raw) return { ownedIds: [...DEFAULT_OWNED_IDS], equipped: { ...DEFAULT_EQUIPPED } };
+    if (!raw) {
+      return {
+        ownedIds: [...DEFAULT_OWNED_IDS],
+        equipped: { ...DEFAULT_EQUIPPED },
+        presets: [null, null, null],
+        updatedAt: 0,
+      };
+    }
     return sanitizeWardrobe(JSON.parse(raw));
   } catch {
-    return { ownedIds: [...DEFAULT_OWNED_IDS], equipped: { ...DEFAULT_EQUIPPED } };
+    return {
+      ownedIds: [...DEFAULT_OWNED_IDS],
+      equipped: { ...DEFAULT_EQUIPPED },
+      presets: [null, null, null],
+      updatedAt: 0,
+    };
   }
 }
 
 export function writeStoredWardrobe(userId: string | null | undefined, wardrobe: StoredWardrobe): void {
+  const stamped: StoredWardrobe = {
+    ...wardrobe,
+    updatedAt: wardrobe.updatedAt ?? Date.now(),
+  };
   try {
-    localStorage.setItem(wardrobeStorageKey(userId), JSON.stringify(wardrobe));
+    localStorage.setItem(wardrobeStorageKey(userId), JSON.stringify(stamped));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(WARDROBE_CHANGED_EVENT, { detail: { userId: userId || 'guest' } }));
+    }
   } catch {
     // Ignore storage quota / privacy mode errors.
   }
