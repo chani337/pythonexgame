@@ -387,7 +387,9 @@ export function mergeWardrobes(
     ownedIds: [...unionOwned],
     equipped,
     presets,
-    updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0, Date.now()),
+    // The newer of the two -- not "now", or every merge would look like a fresh
+    // local change and win the next comparison regardless of what it holds.
+    updatedAt: Math.max(local.updatedAt ?? 0, remote.updatedAt ?? 0),
   };
 }
 
@@ -425,5 +427,40 @@ export function writeStoredWardrobe(userId: string | null | undefined, wardrobe:
     }
   } catch {
     // Ignore storage quota / privacy mode errors.
+  }
+}
+
+/** Same items, outfit and presets (updatedAt aside). */
+export function sameWardrobe(a: StoredWardrobe, b: StoredWardrobe): boolean {
+  const owned = (w: StoredWardrobe) => [...new Set(w.ownedIds)].sort().join(',');
+  return (
+    owned(a) === owned(b) &&
+    JSON.stringify(sanitizePublicEquipped(a.equipped)) === JSON.stringify(sanitizePublicEquipped(b.equipped)) &&
+    JSON.stringify(a.presets ?? []) === JSON.stringify(b.presets ?? [])
+  );
+}
+
+/**
+ * What a guest bought before signing in, if anything beyond the free items.
+ * Merged into the account on sign-in (AuthContext.fetchProfile), then cleared.
+ */
+export function readGuestWardrobeRaw(): StoredWardrobe | null {
+  try {
+    const raw = localStorage.getItem(wardrobeStorageKey(null));
+    if (!raw) return null;
+    const w = sanitizeWardrobe(JSON.parse(raw));
+    const bought = w.ownedIds.some((id) => !DEFAULT_OWNED_IDS.includes(id));
+    const changed = JSON.stringify(w.equipped) !== JSON.stringify(DEFAULT_EQUIPPED);
+    return bought || changed ? w : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearGuestWardrobe(): void {
+  try {
+    localStorage.removeItem(wardrobeStorageKey(null));
+  } catch {
+    // storage blocked
   }
 }

@@ -20,18 +20,13 @@ import { AvatarItemThumb, ChibiPaperDoll } from './AvatarRig';
  */
 export function useSelfEquipped(): EquippedWardrobe {
   const { user, profile } = useAuth();
-  const [equipped, setEquipped] = useState<EquippedWardrobe>(() =>
-    profile?.avatar_equipped
-      ? sanitizePublicEquipped(profile.avatar_equipped)
-      : readStoredWardrobe(user?.id).equipped,
-  );
+  // This browser's copy, never profile.avatar_equipped: the local copy is
+  // written first and merged with the server's on load, so it is always the
+  // newest, while a profile re-read can briefly carry the previous outfit.
+  const [equipped, setEquipped] = useState<EquippedWardrobe>(() => readStoredWardrobe(user?.id).equipped);
 
   useEffect(() => {
-    setEquipped(
-      profile?.avatar_equipped
-        ? sanitizePublicEquipped(profile.avatar_equipped)
-        : readStoredWardrobe(user?.id).equipped,
-    );
+    setEquipped(readStoredWardrobe(user?.id).equipped);
   }, [user?.id, profile?.avatar_equipped]);
 
   useEffect(() => {

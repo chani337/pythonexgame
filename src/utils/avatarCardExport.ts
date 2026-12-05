@@ -1,5 +1,6 @@
 import { ITEM_BY_ID, sanitizePublicEquipped } from './petWardrobe';
-import type { EquippedWardrobe, HatFitMode } from './petWardrobe';
+import type { EquippedWardrobe } from './petWardrobe';
+import { avatarLayerPaths } from './avatarLayers';
 
 const AVATAR_BASE = `${import.meta.env.BASE_URL}avatar/v2`;
 
@@ -10,66 +11,6 @@ const BG_PALETTE: Record<string, [string, string, boolean]> = {
   bg_mint_room: ['#d8f5ec', '#cdeee2', false],
   bg_galaxy: ['#3f4fa8', '#171c3d', true],
 };
-
-function buildLayerPaths(equipped: EquippedWardrobe): string[] {
-  const hatItem = ITEM_BY_ID.get(equipped.hat);
-  const fitMode: HatFitMode = hatItem?.hatFitMode ?? 'none';
-  const layers: string[] = [];
-
-  if (fitMode !== 'full_hood') {
-    layers.push(`hair_back/${equipped.hair}.webp`);
-  }
-  layers.push('base/mannequin.webp');
-
-  if (equipped.expr !== 'expr_smile') {
-    layers.push(`expr/${equipped.expr}.webp`);
-  }
-  if (equipped.face !== 'face_none') {
-    layers.push(`face/${equipped.face}.webp`);
-  }
-
-  const isBoot =
-    equipped.shoes === 'shoe_rainboots_yellow' || equipped.shoes === 'shoe_cyber_kicks';
-  const wideCuffPants =
-    equipped.bottom === 'bot_denim_jeans' || equipped.bottom === 'bot_cargo_khaki';
-
-  if (equipped.bottom === 'bot_overalls') {
-    layers.push(
-      `shoes/${equipped.shoes}.webp`,
-      `tops/${equipped.top}.webp`,
-      `bottoms/${equipped.bottom}.webp`,
-    );
-  } else if (isBoot && !wideCuffPants) {
-    layers.push(
-      `bottoms/${equipped.bottom}.webp`,
-      `shoes/${equipped.shoes}.webp`,
-      `tops/${equipped.top}.webp`,
-    );
-  } else {
-    layers.push(
-      `shoes/${equipped.shoes}.webp`,
-      `bottoms/${equipped.bottom}.webp`,
-      `tops/${equipped.top}.webp`,
-    );
-  }
-
-  if (fitMode === 'full_hood') {
-    layers.push(`hair_hood/${equipped.hair}.webp`);
-  } else if (fitMode === 'cap_brim') {
-    layers.push(`hair_hat/${equipped.hair}.webp`);
-  } else {
-    layers.push(`hair_front/${equipped.hair}.webp`);
-  }
-
-  if (equipped.hat !== 'hat_none') {
-    layers.push(`hats/${equipped.hat}.webp`);
-  }
-  if (equipped.hand !== 'hand_none') {
-    layers.push(`hands/${equipped.hand}.webp`);
-  }
-
-  return layers;
-}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -101,7 +42,8 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  // Throw rather than return: the caller's catch is what tells the user it failed.
+  if (!ctx) throw new Error('canvas 2d context unavailable');
 
   // Outer white card frame
   ctx.fillStyle = '#ffffff';
@@ -153,7 +95,7 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
   const dx = Math.round((W - dw) / 2);
   const dy = sy + sh - dh - 14;
 
-  const paths = buildLayerPaths(safe);
+  const paths = avatarLayerPaths(safe);
   const imgs = await Promise.all(paths.map((rel) => loadImage(`${AVATAR_BASE}/${rel}`)));
   for (const img of imgs) {
     ctx.drawImage(img, dx, dy, dw, dh);
@@ -181,7 +123,7 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
   ctx.fillText(summaryNames || '기본 코디 세트', 44, 744);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) return;
+  if (!blob) throw new Error('canvas.toBlob returned null');
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

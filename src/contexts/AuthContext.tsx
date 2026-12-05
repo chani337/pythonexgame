@@ -11,13 +11,19 @@ import {
 import { useIdleLogout, clearIdleTimer, IDLE_LIMIT_MS } from '../hooks/useIdleLogout';
 import type { User, Session } from '@supabase/supabase-js';
 import { isProfaneOrForbidden } from '../utils/profanityFilter';
+import { LEGAL_VERSION } from '../data/legal';
+import { authErrorKo } from '../utils/authErrors';
 import { problems } from '../data/problems';
 import { totalXp } from '../utils/levels';
 import { addPending, PENDING_SAVES_EVENT, readPending, removePending } from '../utils/pendingSaves';
 import {
+  clearGuestWardrobe,
   mergeWardrobes,
+  readGuestWardrobeRaw,
   readStoredWardrobe,
+  sameWardrobe,
   sanitizePublicEquipped,
+  sanitizeWardrobe,
   writeStoredWardrobe,
 } from '../utils/petWardrobe';
 import type { EquippedWardrobe, StoredWardrobe } from '../utils/petWardrobe';
@@ -117,6 +123,13 @@ const SCOPED_KEY_PREFIXES = [
   'pyquests_pet_element_',
 ];
 
+// Sign-up consent waiting out a Google redirect (sessionStorage; see recordPendingConsent).
+const CONSENT_KEY = 'pyquests_terms_consent';
+
+// Scoped keys with no server copy: kept on logout unless the computer is shared.
+// (purgeOtherAccountsLocalStorage still removes them when someone else logs in.)
+const DEVICE_ONLY_PREFIXES = ['pyquests_pet_name_', 'pyquests_pet_element_'];
+
 // On a shared/public computer, whoever logged in before us (or forgot to
 // log out) otherwise leaves their solved-problem history sitting in this
 // browser's localStorage forever. Call this on every login/logout so the
@@ -147,7 +160,13 @@ function purgeOtherAccountsLocalStorage(keepId: string) {
 // Guest keys (`..._guest`) are deliberately left alone -- see below.
 function purgeSignedOutAccountLocalStorage(userId: string | null, sharedSession: boolean) {
   if (userId) {
-    SCOPED_KEY_PREFIXES.forEach((prefix) => localStorage.removeItem(prefix + userId));
+    SCOPED_KEY_PREFIXES.forEach((prefix) => {
+      // The pet's name and chosen track exist only in this browser. On a
+      // personal device they have to survive a logout (idle ones included);
+      // on a shared one they go like everything else.
+      if (!sharedSession && DEVICE_ONLY_PREFIXES.includes(prefix)) return;
+      localStorage.removeItem(prefix + userId);
+    });
   }
 
   // The cached leaderboard holds other users' display names and scores. It is
@@ -222,7 +241,11 @@ interface AuthContextType {
   /** needsConfirm: the account exists but has no session until the emailed link is clicked. */
   signUp: (email: string, password: string, displayName: string, sharedComputer?: boolean) => Promise<{ error: any; needsConfirm?: boolean }>;
   signIn: (email: string, password: string, sharedComputer?: boolean) => Promise<{ error: any }>;
-  signInWithGoogle: (sharedComputer?: boolean) => Promise<{ error: any }>;
+  /** consented: agreed on the sign-up form (recorded once Google sends the user back). */
+  signInWithGoogle: (sharedComputer?: boolean, consented?: boolean) => Promise<{ error: any }>;
+  /** Signed in, but the account has no record of agreeing to the current terms (ConsentGate). */
+  needsConsent: boolean;
+  acceptTerms: () => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
   /** True after the 60-minute inactivity timer signed the user out. */
   idleLoggedOut: boolean;
@@ -327,6 +350,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem('pyquests_last_user_email', session.user.email);
         }
         purgeOtherAccountsLocalStorage(session.user.id);
+        void recordPendingConsent(session.user);
         fetchProfile(session.user.id, session.user.email || '', session.user.user_metadata);
       } else {
         // Landing with no session: there is nothing left to restore, so the
@@ -350,6 +374,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.setItem('pyquests_last_user_email', session.user.email);
         }
         purgeOtherAccountsLocalStorage(session.user.id);
+        void recordPendingConsent(session.user);
         fetchProfile(session.user.id, session.user.email || '', session.user.user_metadata);
       } else {
         // Landing with no session: there is nothing left to restore, so the
@@ -426,12 +451,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq('id', userId)
         .single();
 
-      // Merge cloud wardrobe (profiles.avatar_wardrobe or user_metadata.pyquests_wardrobe) with local storage
-      const localWardrobe = readStoredWardrobe(userId);
+      // Wardrobe: this browser's copy (plus anything bought as a guest before
+      // signing in) merged with the server's, newest outfit winning. The
+      // merged copy is what's shown, and it's pushed back below whenever it
+      // differs from the server -- e.g. after changes made offline.
+      // user_metadata.pyquests_wardrobe is read only for accounts that saved
+      // there before it was dropped.
+      const guestWardrobeRaw = readGuestWardrobeRaw();
+      const localWardrobe = guestWardrobeRaw
+        ? mergeWardrobes(readStoredWardrobe(userId), guestWardrobeRaw)
+        : readStoredWardrobe(userId);
       const remoteWardrobeRaw =
         (data as any)?.avatar_wardrobe ?? userMeta?.pyquests_wardrobe ?? null;
       const mergedWardrobe = mergeWardrobes(localWardrobe, remoteWardrobeRaw);
       writeStoredWardrobe(userId, mergedWardrobe);
+      if (guestWardrobeRaw) clearGuestWardrobe();
+      const wardrobeNeedsPush = !remoteWardrobeRaw || !sameWardrobe(mergedWardrobe, sanitizeWardrobe(remoteWardrobeRaw));
 
       if (error || !data) {
         // Upsert profile if missing or error
@@ -457,21 +492,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setProfile({
           ...data,
-          avatar_equipped: data.avatar_equipped
-            ? sanitizePublicEquipped(data.avatar_equipped)
-            : mergedWardrobe.equipped,
+          avatar_equipped: mergedWardrobe.equipped,
           avatar_wardrobe: mergedWardrobe,
         });
-        // If profiles doesn't have avatar_equipped synced yet, push quietly in background
-        if (!data.avatar_equipped) {
-          void supabase
-            .from('profiles')
-            .update({
-              avatar_equipped: mergedWardrobe.equipped,
-              avatar_wardrobe: mergedWardrobe,
-            })
-            .eq('id', userId);
-        }
       }
 
       // Runs on both paths. It used to live only in the `else`, so a brand-new
@@ -489,6 +512,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           mergedForUserRef.current = null;
         }
       }
+      // After the guest-solve merge, so the server's XP already covers
+      // anything bought with it (the purchase check is server-side, 008).
+      if (wardrobeNeedsPush) scheduleWardrobePush(0);
     } catch (err) {
       console.error('Fetch profile error:', err);
     } finally {
@@ -716,8 +742,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const userStreak = profile?.streak || parseInt(localStorage.getItem(`pyquests_streak_${activeUserId}`) || '0', 10);
 
       if (!isActiveUserExcluded) {
-        const selfEquipped =
-          profile?.avatar_equipped ?? readStoredWardrobe(user?.id).equipped;
+        // This browser's copy is always the newest (syncAvatarWardrobe writes it first).
+        const selfEquipped = readStoredWardrobe(user?.id).equipped;
         const existingIndex = formatted.findIndex((u) => u.id === activeUserId || (u.email && activeUserEmail && u.email.toLowerCase() === activeUserEmail.toLowerCase()));
         if (existingIndex !== -1) {
           // Logged-in users already have a DB row here -- trust it as-is.
@@ -732,9 +758,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             formatted[existingIndex].xp = Math.max(formatted[existingIndex].xp || 0, localXp);
             formatted[existingIndex].streak = Math.max(formatted[existingIndex].streak || 0, userStreak);
           }
-          if (!formatted[existingIndex].avatar_equipped) {
-            formatted[existingIndex].avatar_equipped = selfEquipped;
-          }
+          formatted[existingIndex].avatar_equipped = selfEquipped;
         } else if (localSolvedCount > 0 || userStreak > 0 || user) {
           formatted.push({
             id: activeUserId,
@@ -959,6 +983,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       options: {
         data: {
           display_name: cleanName,
+          // Sign-up only happens after the consent checkboxes (AuthModal).
+          terms_version: LEGAL_VERSION,
+          terms_agreed_at: new Date().toISOString(),
         },
       },
     });
@@ -997,9 +1024,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: res.error };
   };
 
-  const signInWithGoogle = async (sharedComputer = false) => {
+  const signInWithGoogle = async (sharedComputer = false, consented = false) => {
     if (!isSupabaseConfigured) {
       return { error: { message: '클라우드 데이터베이스 접속 정보가 설정되지 않았습니다.' } };
+    }
+    // Agreed on the sign-up form: OAuth can't carry it, so it waits in this
+    // tab's sessionStorage and is written to the account on return.
+    if (consented) {
+      try {
+        sessionStorage.setItem(CONSENT_KEY, LEGAL_VERSION);
+      } catch {
+        // storage blocked: ConsentGate asks again after the redirect
+      }
     }
     // Survives the round trip to Google: sessionStorage is per-tab, and the
     // OAuth redirect comes back into the same tab, so the flag is still set
@@ -1321,6 +1357,106 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {};
   };
 
+  // Terms consent. Every account needs the current LEGAL_VERSION in its auth
+  // metadata: set at email sign-up, written after the redirect for a Google
+  // sign-up from the sign-up tab, and otherwise asked for by ConsentGate --
+  // which is what catches a first Google sign-in from the login tab, where
+  // Supabase creates the account before anything could be asked.
+  const [consentWriting, setConsentWriting] = useState(false);
+  const needsConsent =
+    isSupabaseConfigured && !!user && !consentWriting && user.user_metadata?.terms_version !== LEGAL_VERSION;
+
+  const writeConsent = async () => {
+    setConsentWriting(true);
+    try {
+      const { data, error } = await supabase.auth.updateUser({
+        data: { terms_version: LEGAL_VERSION, terms_agreed_at: new Date().toISOString() },
+      });
+      if (!error && data.user) setUser(data.user);
+      return error ? { error: authErrorKo(error.message) } : {};
+    } finally {
+      setConsentWriting(false);
+    }
+  };
+
+  // Consent given on the sign-up tab before a Google redirect.
+  const recordPendingConsent = async (signedIn: User) => {
+    let pending: string | null = null;
+    try {
+      pending = sessionStorage.getItem(CONSENT_KEY);
+      if (pending) sessionStorage.removeItem(CONSENT_KEY);
+    } catch {
+      return;
+    }
+    if (pending !== LEGAL_VERSION || signedIn.user_metadata?.terms_version === LEGAL_VERSION) return;
+    await writeConsent();
+  };
+
+  const acceptTerms = () => writeConsent();
+
+  // Outfit changes are written locally at once and sent to the server through
+  // one queue: debounced, one request in flight, always the latest local copy.
+  // So rapid clicks can't land out of order, and an offline change goes up on
+  // the next load or when the connection comes back. (They used to also go to
+  // auth user_metadata on every click, which bloated the JWT and made each
+  // USER_UPDATED event re-read a not-yet-updated profile.)
+  const wardrobeUserIdRef = useRef<string | null>(null);
+  wardrobeUserIdRef.current = user?.id ?? null;
+  const wardrobePushRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; running: boolean; again: boolean }>({
+    timer: null,
+    running: false,
+    again: false,
+  });
+
+  const pushWardrobeNow = async () => {
+    const q = wardrobePushRef.current;
+    if (q.running) {
+      q.again = true;
+      return;
+    }
+    q.running = true;
+    try {
+      do {
+        q.again = false;
+        const uid = wardrobeUserIdRef.current;
+        if (!uid || !isSupabaseConfigured) break;
+        const latest = readStoredWardrobe(uid);
+        const { error } = await supabase
+          .from('profiles')
+          .update({ avatar_equipped: latest.equipped, avatar_wardrobe: latest })
+          .eq('id', uid);
+        if (error) {
+          // Kept locally either way. A purchase the server's XP doesn't cover
+          // yet (unsaved solves) is retried on the next load.
+          reportClientError('wardrobe_save', `${error.code ?? ''} ${error.message}`);
+          break;
+        }
+        if (!q.again) void refreshLeaderboard();
+      } while (q.again);
+    } catch {
+      // Offline: retried when the connection comes back (see the effect below).
+    } finally {
+      q.running = false;
+    }
+  };
+
+  const scheduleWardrobePush = (delayMs = 800) => {
+    const q = wardrobePushRef.current;
+    if (q.timer) clearTimeout(q.timer);
+    q.timer = setTimeout(() => {
+      q.timer = null;
+      void pushWardrobeNow();
+    }, delayMs);
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    const onOnline = () => scheduleWardrobePush(0);
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
   const syncAvatarWardrobe = async (nextWardrobe: StoredWardrobe) => {
     const stamped: StoredWardrobe = {
       ...nextWardrobe,
@@ -1328,7 +1464,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     writeStoredWardrobe(user?.id, stamped);
 
-    // Update own profile & leaderboard entry optimistically for instant UI reflection
+    // Own profile & leaderboard row reflect it immediately.
     setProfile((prev) =>
       prev
         ? {
@@ -1345,27 +1481,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ),
     );
 
-    if (!user || !isSupabaseConfigured) return;
-
-    try {
-      // 1) Sync via GoTrue user_metadata (works out-of-the-box without DB DDL)
-      void supabase.auth.updateUser({
-        data: { pyquests_wardrobe: stamped },
-      });
-      // 2) Sync to public.profiles so global leaderboard & inspect modal show the new outfit
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          avatar_equipped: stamped.equipped,
-          avatar_wardrobe: stamped,
-        })
-        .eq('id', user.id);
-      if (!error) {
-        void refreshLeaderboard();
-      }
-    } catch {
-      // Offline / transient network errors are safely preserved in localStorage.
-    }
+    if (user && isSupabaseConfigured) scheduleWardrobePush();
   };
 
   const updateDisplayName = async (newDisplayName: string) => {
@@ -1497,6 +1613,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updateDisplayName,
         updateCosmetics,
         syncAvatarWardrobe,
+        needsConsent,
+        acceptTerms,
         logQuizMiss,
         logAnswerView,
         pendingSaveCount,

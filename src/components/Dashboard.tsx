@@ -141,6 +141,7 @@ const ERROR_KIND_LABELS: Record<string, string> = {
   chapter_save: '가이드 읽음 저장',
   review_save: '오답노트 저장',
   quiz_save: '가이드 퀴즈 저장',
+  wardrobe_save: '코디 저장',
 };
 
 async function fetchClientErrors(): Promise<ClientErrorRow[] | null> {
