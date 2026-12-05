@@ -274,6 +274,7 @@ const INTENTIONAL_KEEPS = {
   pyquests_locked_cosmetic: '저장 키가 아님 — 칭호 잠금 오류 메시지 접두사',
   pyquests_pending_solves_: '아직 저장 못 한 풀이 (계정별). 지우면 그 풀이를 잃는다 — 같은 계정으로 다시 로그인하면 재시도',
   pyquests_join_code: '대항전 /join 코드 (sessionStorage, 탭이 닫히면 사라짐), 참가하면 지움',
+  pyquests_terms_consent: '가입 동의를 구글 로그인 왕복 동안만 들고 있는 값 (sessionStorage, 계정에 기록하면 바로 지움), 개인정보 아님',
   pyquests_music_done: '코드 음악 미션 완료 표시 (기기별 연습 기록, 점수·XP와 무관), 개인정보 아님',
   pyquests_music_code: '코드 음악 작업 코드 — 샌드박스 코드처럼 작업물 보존',
 };

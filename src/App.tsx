@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { RefreshCw, CloudUpload, X, Clock } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import AuthModal from './components/AuthModal';
+import ConsentGate from './components/ConsentGate';
 import ViewErrorBoundary from './components/ViewErrorBoundary';
 import UpdatePrompt from './components/UpdatePrompt';
 import SeasonalSnow from './components/SeasonalSnow';
@@ -18,6 +19,7 @@ const ProblemList = lazyWithReload(() => import('./components/ProblemList'));
 const ProblemWorkspace = lazyWithReload(() => import('./components/ProblemWorkspace'));
 const Sandbox = lazyWithReload(() => import('./components/Sandbox'));
 const CodeMusic = lazyWithReload(() => import('./components/CodeMusic'));
+const LegalPage = lazyWithReload(() => import('./components/LegalDoc').then((m) => ({ default: m.LegalPage })));
 const DocsViewer = lazyWithReload(() => import('./components/DocsViewer'));
 const Board = lazyWithReload(() => import('./components/Board'));
 const Changelog = lazyWithReload(() => import('./components/Changelog'));
@@ -604,6 +606,8 @@ print("변환 리스트:", result)
           <Changelog onSelectProblem={handleSelectProblem} />
         ) : currentView === 'contest' ? (
           <ContestManage />
+        ) : currentView === 'legal' ? (
+          <LegalPage />
         ) : (
           <div style={{ padding: '2rem', textAlign: 'center' }}>404 Not Found</div>
         )}
@@ -635,6 +639,9 @@ print("변환 리스트:", result)
       {user && pendingSaveCount > 0 && (
         <PendingSavesNotice count={pendingSaveCount} onRetry={retryPendingSaves} />
       )}
+
+      {/* Signed in without having agreed to the current terms (e.g. a first Google sign-in from the login tab). */}
+      <ConsentGate />
 
       {pyodideStatus && <RuntimeStatusPill message={pyodideStatus} />}
 

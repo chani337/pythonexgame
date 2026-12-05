@@ -483,6 +483,12 @@ export default function Sidebar({
               </span>
             )}
           </div>
+
+          {!isCollapsed && (
+            <button type="button" className="sidebar-legal-link" onClick={() => onViewChange('legal')}>
+              이용약관 · 개인정보 처리방침
+            </button>
+          )}
         </div>
       </div>
 
@@ -796,6 +802,16 @@ export default function Sidebar({
             >
               {isDark ? <Sun size={16} /> : <Moon size={16} />}
               {isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}
+            </button>
+            <button
+              type="button"
+              className="sidebar-legal-link"
+              onClick={() => {
+                onViewChange('legal');
+                setMobileMenuOpen(false);
+              }}
+            >
+              이용약관 · 개인정보 처리방침
             </button>
             {streak > 0 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem' }}>
