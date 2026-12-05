@@ -24,7 +24,13 @@ import {
   WARDROBE_ITEMS,
   WARDROBE_SLOTS,
 } from '../utils/petWardrobe';
-import type { EquippedWardrobe, StoredWardrobe, WardrobeItem, WardrobeSlot } from '../utils/petWardrobe';
+import type {
+  AvatarGender,
+  EquippedWardrobe,
+  StoredWardrobe,
+  WardrobeItem,
+  WardrobeSlot,
+} from '../utils/petWardrobe';
 import { exportAvatarCardPng } from '../utils/avatarCardExport';
 import { kstDate } from '../utils/winterEvent';
 import { AvatarItemThumb, ChibiPaperDoll } from './AvatarRig';
@@ -95,9 +101,11 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(petName);
 
-  // Full 9-slot wardrobe & multi-slot preview state
+  // Full 9-slot wardrobe, sub-category filter & preview state
   const [wardrobe, setWardrobe] = useState<StoredWardrobe>(() => readStoredWardrobe(user?.id));
   const [activeSlot, setActiveSlot] = useState<WardrobeSlot>('top');
+  const [activeSubCat, setActiveSubCat] = useState<string>('전체');
+  const [ownedOnly, setOwnedOnly] = useState(false);
   const [previewItem, setPreviewItem] = useState<WardrobeItem | null>(null);
 
   useEffect(() => {
@@ -261,13 +269,39 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
   };
 
   const handleResetOutfit = () => {
+    const isMale = wardrobe.equipped.base === 'base_male';
     const nextWardrobe: StoredWardrobe = {
       ...wardrobe,
-      equipped: { ...DEFAULT_EQUIPPED },
+      equipped: {
+        ...DEFAULT_EQUIPPED,
+        base: isMale ? 'base_male' : 'base_female',
+        hair: isMale ? 'hair_m_dandy' : 'hair_brown_bob',
+      },
     };
     setWardrobe(nextWardrobe);
     void syncAvatarWardrobe(nextWardrobe);
     setPreviewItem(null);
+  };
+
+  const handleSelectGender = (nextGender: AvatarGender) => {
+    const curGender: AvatarGender = wardrobe.equipped.base === 'base_male' ? 'male' : 'female';
+    if (curGender === nextGender) return;
+    let nextHair = wardrobe.equipped.hair;
+    if (nextGender === 'male' && nextHair === 'hair_brown_bob') {
+      nextHair = 'hair_m_dandy';
+    } else if (nextGender === 'female' && nextHair === 'hair_m_dandy') {
+      nextHair = 'hair_brown_bob';
+    }
+    const nextWardrobe: StoredWardrobe = {
+      ...wardrobe,
+      equipped: {
+        ...wardrobe.equipped,
+        base: nextGender === 'male' ? 'base_male' : 'base_female',
+        hair: nextHair,
+      },
+    };
+    setWardrobe(nextWardrobe);
+    void syncAvatarWardrobe(nextWardrobe);
   };
 
   const handleSavePreset = (slotIdx: number) => {
@@ -322,7 +356,30 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
 
   const { stage, element, mood, canChooseElement, isCustomElement } = state;
   const solvesToUnlock = Math.max(0, PET_ELEMENT_UNLOCK_SOLVES - state.solved);
-  const slotItems = useMemo(() => WARDROBE_ITEMS.filter((i) => i.slot === activeSlot), [activeSlot]);
+  const allSlotItems = useMemo(
+    () => WARDROBE_ITEMS.filter((i) => i.slot === activeSlot),
+    [activeSlot],
+  );
+  const subCategories = useMemo(() => {
+    const cats: string[] = [];
+    for (const item of allSlotItems) {
+      if (item.subCat && !cats.includes(item.subCat)) cats.push(item.subCat);
+    }
+    return cats;
+  }, [allSlotItems]);
+  const slotItems = useMemo(
+    () =>
+      allSlotItems.filter((item) => {
+        if (ownedOnly && !ownedSet.has(item.id)) return false;
+        if (activeSubCat !== '전체' && !item.id.endsWith('_none') && item.subCat !== activeSubCat) {
+          return false;
+        }
+        return true;
+      }),
+    [allSlotItems, ownedOnly, ownedSet, activeSubCat],
+  );
+  const activeGender: AvatarGender =
+    displayedEquipped.base === 'base_male' ? 'male' : 'female';
   const ownedPaidCount = wardrobe.ownedIds.filter((id) => (ITEM_BY_ID.get(id)?.price ?? 0) > 0).length;
   const totalPaidCount = WARDROBE_ITEMS.filter((i) => i.price > 0).length;
   const bgItem = ITEM_BY_ID.get(displayedEquipped.bg);
@@ -421,6 +478,23 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
                 </button>
               </>
             )}
+
+            <span className="avatar-gender-switch" role="group" aria-label="캐릭터 성별 선택">
+              <button
+                type="button"
+                className={`avatar-gender-btn${activeGender === 'female' ? ' active' : ''}`}
+                onClick={() => handleSelectGender('female')}
+              >
+                👩 여성
+              </button>
+              <button
+                type="button"
+                className={`avatar-gender-btn${activeGender === 'male' ? ' active' : ''}`}
+                onClick={() => handleSelectGender('male')}
+              >
+                🧑 남성
+              </button>
+            </span>
 
             <span className="code-pet-chip" style={{ background: element.belly, color: element.shade }}>
               {element.icon} {stage.id === 'egg' ? '입문자' : `${element.name} 코더`}
@@ -643,7 +717,10 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
                   role="tab"
                   aria-selected={activeSlot === slot}
                   className={`avatar-slot-tab${activeSlot === slot ? ' active' : ''}${slotPreviewing ? ' has-preview' : ''}`}
-                  onClick={() => setActiveSlot(slot)}
+                  onClick={() => {
+                    setActiveSlot(slot);
+                    setActiveSubCat('전체');
+                  }}
                 >
                   <span>{icon}</span>
                   <span>{label}</span>
@@ -651,6 +728,34 @@ export default function CodePet({ problems, solvedIds, onSelectProblem }: CodePe
               );
             })}
           </div>
+        </div>
+
+        {/* Shopping-Mall Sub-Category & Ownership Filter Strip */}
+        <div className="avatar-subfilter-bar">
+          <div className="avatar-subfilter-chips">
+            {subCategories.length > 0 && (
+              <>
+                {['전체', ...subCategories].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={`avatar-subcat-chip${activeSubCat === cat ? ' active' : ''}`}
+                    onClick={() => setActiveSubCat(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
+          <label className="avatar-owned-toggle">
+            <input
+              type="checkbox"
+              checked={ownedOnly}
+              onChange={(e) => setOwnedOnly(e.target.checked)}
+            />
+            <span>보유 아이템만 ({slotItems.length})</span>
+          </label>
         </div>
 
         <div className="avatar-shop-grid">

@@ -18,11 +18,7 @@ const LAYER_STYLE: React.CSSProperties = {
 };
 
 /**
- * Painterly 2D Chibi Paper-Doll Renderer (380x440 locked coordinate rig).
- * Renders genuine pastel-illustrated WebP sprite layers matching the approved v2 design sheet:
- * - 3-state hair fitting (`hair_front`, `hair_hat` pressed crown, `hair_hood` tucked hood opening)
- * - Independent mix-and-match `top`, `bottom`, `shoes`, `hair`, `expr`, `hat`, `face`, `hand`
- * - Zero idle bounce and zero pose shift when previewing or equipping items
+ * Painterly 2D Chibi Paper-Doll Renderer (380x440 locked coordinate rig, Male & Female).
  */
 export function ChibiPaperDoll({ equipped }: { equipped: EquippedWardrobe }) {
   const layers = avatarLayerPaths(equipped);
@@ -66,7 +62,7 @@ export function ChibiPaperDoll({ equipped }: { equipped: EquippedWardrobe }) {
 }
 
 /**
- * Painterly 160x160 shop card thumbnail for each of the 68 wardrobe items.
+ * Painterly 160x160 shop card thumbnail for each wardrobe item.
  */
 export function AvatarItemThumb({ item }: { item: WardrobeItem }) {
   if (item.slot === 'bg') {
@@ -76,6 +72,26 @@ export function AvatarItemThumb({ item }: { item: WardrobeItem }) {
           width: '100%',
           height: '100%',
           background: item.bgStyle ?? item.accent,
+        }}
+      />
+    );
+  }
+
+  if (item.slot === 'base') {
+    const baseSrc = item.id === 'base_male' ? 'base/mannequin_male.webp' : 'base/mannequin_female.webp';
+    return (
+      <img
+        src={assetUrl(baseSrc)}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        style={{
+          width: '88%',
+          height: '88%',
+          objectFit: 'contain',
+          pointerEvents: 'none',
+          userSelect: 'none',
         }}
       />
     );

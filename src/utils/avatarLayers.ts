@@ -4,27 +4,44 @@
 import { ITEM_BY_ID } from './petWardrobe';
 import type { EquippedWardrobe, HatFitMode } from './petWardrobe';
 
+const BOOT_IDS = new Set([
+  'shoe_rainboots_yellow',
+  'shoe_cyber_kicks',
+  'shoe_chelsea_black',
+  'shoe_ugg_chestnut',
+]);
+
+const WIDE_PANTS_IDS = new Set([
+  'bot_denim_jeans',
+  'bot_cargo_khaki',
+  'bot_wide_light_denim',
+  'bot_black_denim',
+  'bot_slacks_black',
+  'bot_carpenter_white',
+  'bot_long_skirt_ivory',
+]);
+
 export function avatarLayerPaths(equipped: EquippedWardrobe): string[] {
   const hatItem = ITEM_BY_ID.get(equipped.hat);
   const fitMode: HatFitMode = hatItem?.hatFitMode ?? 'none';
+  const isMale = equipped.base === 'base_male';
+  const isMuffler = equipped.face.startsWith('face_muffler_');
   const layers: string[] = [];
 
   if (fitMode !== 'full_hood') {
     layers.push(`hair_back/${equipped.hair}.webp`);
   }
-  layers.push('base/mannequin.webp');
+  layers.push(isMale ? 'base/mannequin_male.webp' : 'base/mannequin_female.webp');
 
   if (equipped.expr !== 'expr_smile') {
     layers.push(`expr/${equipped.expr}.webp`);
   }
-  if (equipped.face !== 'face_none') {
+  if (equipped.face !== 'face_none' && !isMuffler) {
     layers.push(`face/${equipped.face}.webp`);
   }
 
-  const isBoot =
-    equipped.shoes === 'shoe_rainboots_yellow' || equipped.shoes === 'shoe_cyber_kicks';
-  const wideCuffPants =
-    equipped.bottom === 'bot_denim_jeans' || equipped.bottom === 'bot_cargo_khaki';
+  const isBoot = BOOT_IDS.has(equipped.shoes);
+  const wideCuffPants = WIDE_PANTS_IDS.has(equipped.bottom);
 
   if (equipped.bottom === 'bot_overalls') {
     layers.push(
@@ -44,6 +61,11 @@ export function avatarLayerPaths(equipped: EquippedWardrobe): string[] {
       `bottoms/${equipped.bottom}.webp`,
       `tops/${equipped.top}.webp`,
     );
+  }
+
+  // Winter mufflers / scarves drape warmly over coat & sweater collars
+  if (isMuffler) {
+    layers.push(`face/${equipped.face}.webp`);
   }
 
   if (fitMode === 'full_hood') {

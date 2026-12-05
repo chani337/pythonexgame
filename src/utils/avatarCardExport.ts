@@ -6,9 +6,12 @@ const AVATAR_BASE = `${import.meta.env.BASE_URL}avatar/v2`;
 
 const BG_PALETTE: Record<string, [string, string, boolean]> = {
   bg_cream: ['#fcfbf7', '#f1ece0', false],
+  bg_fitting_room: ['#f5f3ef', '#d6cfc3', false],
+  bg_photobooth: ['#eef1f5', '#cfd6df', false],
   bg_sky: ['#cdeaff', '#e4f7df', false],
   bg_sakura: ['#ffe4ee', '#fce1ea', false],
   bg_mint_room: ['#d8f5ec', '#cdeee2', false],
+  bg_sunset: ['#ffd6e0', '#f8d5b8', false],
   bg_galaxy: ['#3f4fa8', '#171c3d', true],
 };
 
@@ -31,9 +34,6 @@ export interface AvatarCardExportOptions {
   elementLabel: string;
 }
 
-/**
- * Renders a crisp 640x800 collectible PyQuests Character Card PNG and triggers browser download.
- */
 export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promise<void> {
   const safe = sanitizePublicEquipped(opts.equipped);
   const W = 640;
@@ -45,14 +45,12 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
   // Throw rather than return: the caller's catch is what tells the user it failed.
   if (!ctx) throw new Error('canvas 2d context unavailable');
 
-  // Outer white card frame
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = '#1a1a1a';
   ctx.lineWidth = 6;
   ctx.strokeRect(12, 12, W - 24, H - 24);
 
-  // Header bar
   ctx.fillStyle = '#1a1a1a';
   ctx.fillRect(28, 28, W - 56, 54);
   ctx.fillStyle = '#ffffff';
@@ -66,7 +64,6 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
   ctx.fillText(`Lv.${opts.level}`, W - 48, 56);
   ctx.textAlign = 'left';
 
-  // Studio stage box (x=40..600, y=100..624 -> 560x524)
   const sx = 40;
   const sy = 100;
   const sw = W - 80;
@@ -81,7 +78,6 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
   ctx.lineWidth = 3;
   ctx.strokeRect(sx, sy, sw, sh);
 
-  // Ground shadow inside stage
   ctx.save();
   ctx.fillStyle = isDarkBg ? 'rgba(0, 0, 0, 0.35)' : 'rgba(70, 44, 34, 0.13)';
   ctx.beginPath();
@@ -89,7 +85,6 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
   ctx.fill();
   ctx.restore();
 
-  // Draw 380x440 sprite layers scaled 1.12x -> 426x493 centered inside stage
   const dw = 426;
   const dh = 493;
   const dx = Math.round((W - dw) / 2);
@@ -101,7 +96,6 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
     ctx.drawImage(img, dx, dy, dw, dh);
   }
 
-  // Bottom nameplate & stats
   ctx.fillStyle = '#1a1a1a';
   ctx.font = '800 30px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
   ctx.fillText(opts.petName, 44, 668);
@@ -110,8 +104,7 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
   ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif';
   ctx.fillText(`${opts.ownerName} · ${opts.elementLabel} · 해결 ${opts.solvedCount}문제`, 44, 706);
 
-  // Equipped outfit summary tags
-  const summaryNames = (['top', 'bottom', 'hat', 'hand'] as const)
+  const summaryNames = (['top', 'bottom', 'shoes', 'hat', 'hand'] as const)
     .map((slot) => ITEM_BY_ID.get(safe[slot]))
     .filter((i): i is NonNullable<typeof i> => Boolean(i && !i.id.endsWith('_none')))
     .map((i) => i.name)
@@ -127,7 +120,7 @@ export async function exportAvatarCardPng(opts: AvatarCardExportOptions): Promis
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `pyquests-avatar-${opts.petName || 'cardi'}.png`;
+  a.download = `pyquests-avatar-${opts.petName || 'codi'}.png`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

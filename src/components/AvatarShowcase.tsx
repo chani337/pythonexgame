@@ -255,6 +255,18 @@ export function AvatarInspectModal({
             >
               Lv.{level}
             </span>
+            <span
+              style={{
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                color: '#57606a',
+                background: '#f8f9fa',
+                border: '1px solid var(--border-subtle)',
+                padding: '0.1rem 0.38rem',
+              }}
+            >
+              {safeEquipped.base === 'base_male' ? '🧑 남성' : '👩 여성'}
+            </span>
             {target.isSelf && (
               <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#1a7f37' }}>(내 캐릭터)</span>
             )}

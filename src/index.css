@@ -1916,6 +1916,68 @@ html.dark-mode .snowball-game-stage {
 .tag-price {
   color: var(--text-muted);
 }
+.avatar-gender-switch {
+  display: inline-flex;
+  border: 1px solid #1a1a1a;
+  background: #ffffff;
+}
+.avatar-gender-btn {
+  border: none;
+  background: transparent;
+  padding: 0.18rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.avatar-gender-btn + .avatar-gender-btn {
+  border-left: 1px solid #1a1a1a;
+}
+.avatar-gender-btn.active {
+  background: #1a1a1a;
+  color: #ffffff;
+}
+.avatar-subfilter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.avatar-subfilter-chips {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.avatar-subcat-chip {
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.22rem 0.58rem;
+  cursor: pointer;
+}
+.avatar-subcat-chip.active {
+  border-color: #1a1a1a;
+  background: #1a1a1a;
+  color: #ffffff;
+}
+.avatar-owned-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
 .avatar-presets-bar {
   display: flex;
   align-items: center;
