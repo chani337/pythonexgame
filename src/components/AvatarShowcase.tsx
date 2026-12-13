@@ -13,6 +13,7 @@ import {
 } from '../utils/petWardrobe';
 import type { EquippedWardrobe } from '../utils/petWardrobe';
 import { AvatarItemThumb, ChibiPaperDoll } from './AvatarRig';
+import AdminMemberDetail from './AdminMemberDetail';
 
 /**
  * Live hook returning the signed-in (or guest) user's currently equipped outfit,
@@ -117,6 +118,8 @@ export function MiniAvatarBadge({
 }
 
 export interface AvatarInspectTarget {
+  // Account id, for the admin-only member details. Absent for guests.
+  userId?: string;
   displayName: string;
   equipped?: EquippedWardrobe | null;
   xp?: number;
@@ -139,6 +142,8 @@ export function AvatarInspectModal({
   target: AvatarInspectTarget | null;
   onClose: () => void;
 }) {
+  const { profile } = useAuth();
+  const isAdmin = profile?.is_admin === true;
   useEffect(() => {
     if (!target) return;
     const onKey = (e: KeyboardEvent) => {
@@ -346,10 +351,12 @@ export function AvatarInspectModal({
                   누적 XP
                 </span>
                 <strong style={{ fontSize: '0.82rem', color: '#1a1a1a' }}>
-                  {(target.xp ?? 0).toLocaleString()} XP
+                  {totalTierXp.toLocaleString()} XP
                 </strong>
               </div>
             </div>
+
+            {isAdmin && target.userId && <AdminMemberDetail userId={target.userId} />}
 
             {/* Equipped Items Grid */}
             <div>

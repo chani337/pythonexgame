@@ -29,6 +29,7 @@ import type { GuestMergeResult } from './contexts/AuthContext';
 import { ContestProvider } from './contexts/ContestContext';
 import { supabase } from './lib/supabase';
 import { kstDate, recordSolveDay } from './utils/winterEvent';
+import { totalXp } from './utils/levels';
 import { problems, filterProblems, isProblemOpen } from './data/problems';
 import type { Problem } from './data/problems';
 import { parsePath, routeForState, nextHistoryAction } from './lib/routes';
@@ -490,6 +491,7 @@ print("변환 리스트:", result)
         solvedCount={solvedIds.length}
         totalCount={problems.length}
         streak={streak}
+        xp={totalXp(problems, solvedIds)}
       />
 
       {/* Main Content Router */}

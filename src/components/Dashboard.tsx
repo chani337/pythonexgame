@@ -12,6 +12,7 @@ import ChristmasTree from './ChristmasTree';
 import LevelCard from './LevelCard';
 import CodePet from './CodePet';
 import { AvatarInspectModal, MiniAvatarBadge, useSelfEquipped } from './AvatarShowcase';
+import AdminMemberList from './AdminMemberList';
 import type { AvatarInspectTarget } from './AvatarShowcase';
 import { sanitizePublicEquipped } from '../utils/petWardrobe';
 import { levelFor, nextTier, tierFor, totalXp } from '../utils/levels';
@@ -965,6 +966,8 @@ export default function Dashboard({
                 </div>
               </div>
 
+              <AdminMemberList />
+
               {/* Browser-reported save failures: the thing that went unnoticed for weeks. */}
               <div className="glass-card" style={{ padding: '1.25rem 1.5rem', borderRadius: '0px', border: clientErrors && clientErrors.length ? '1px solid #cf222e' : undefined }}>
                 <h4 style={{ fontSize: '0.85rem', fontWeight: '700', color: '#1a1a1a', marginBottom: '0.6rem' }}>저장 실패 (최근 7일)</h4>
@@ -1454,6 +1457,7 @@ function LeaderboardWidget() {
               : (item.avatar_equipped ?? null);
             const openInspect = () =>
               setInspectTarget({
+                userId: item.id,
                 displayName: item.display_name,
                 equipped: rowEquipped,
                 xp: item.xp ?? 0,

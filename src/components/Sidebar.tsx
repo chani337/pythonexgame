@@ -43,6 +43,8 @@ interface SidebarProps {
   solvedCount: number;
   totalCount: number;
   streak: number;
+  // Total XP from every solve. Wardrobe purchases never reduce it.
+  xp: number;
 }
 
 export default function Sidebar({
@@ -51,6 +53,7 @@ export default function Sidebar({
   solvedCount,
   totalCount,
   streak,
+  xp,
 }: SidebarProps) {
   const progressPercent = Math.round((solvedCount / totalCount) * 100) || 0;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -844,8 +847,10 @@ export default function Sidebar({
         target={
           avatarModalOpen && user
             ? {
+                userId: user.id,
                 displayName: profile?.display_name || user.email?.split('@')[0] || '러너',
                 equipped: selfEquipped,
+                xp,
                 solvedCount,
                 streak,
                 titleId: profile?.title_id,
