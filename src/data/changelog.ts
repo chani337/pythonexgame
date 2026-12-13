@@ -25,6 +25,15 @@ export function recentProblemIds(now: Date = new Date()): Set<string> {
 // there's no admin UI for this, it's just a static list like trivia.ts.
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-13',
+    title: '🛠️ 프로필 XP가 0으로 보이던 문제 수정',
+    items: [
+      '사이드바에서 내 캐릭터를 눌러 프로필을 열면 누적 XP가 0, 등급이 가장 낮게 보이던 문제를 고쳤어요. 이제 실제 XP와 등급이 그대로 보여요.',
+      '랭킹의 언어별 탭에서 친구 프로필을 열면 그 언어 XP만 「누적 XP」로 보이던 것도 전체 XP로 고쳤어요.',
+      '옷을 사도 랭킹·레벨·등급 XP는 원래 줄지 않았어요. 화면 표시만 잘못됐던 거라 순위와 기록은 그대로예요. 옷값은 「💰 코디 XP」에서만 빠져요.',
+    ],
+  },
+  {
     date: '2026-12-05',
     title: '🧑‍🤝‍🧑 남자·여자 캐릭터 & 옷장 149종으로 확장',
     items: [
