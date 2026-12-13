@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, Fragment } from 'react';
-import { ChevronLeft, ChevronRight, Play, Send, RefreshCw, FileCode, Eye, CheckSquare, HelpCircle, AlertCircle, CheckCircle, XCircle, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Play, Send, RefreshCw, FileCode, Eye, CheckSquare, HelpCircle, AlertCircle, CheckCircle, XCircle, Star, BookOpen } from 'lucide-react';
+import { problems as allProblems } from '../data/problems';
 import type { Problem } from '../data/problems';
+import { chapterForProblem } from '../utils/chapterLinks';
 import { solutionExplanations } from '../data/solutionExplanations';
 import { solutionCode } from '../data/solutionCode';
 import { requiredKeywords, forbiddenKeywords } from '../data/requiredKeywords';
@@ -42,6 +44,8 @@ interface ProblemWorkspaceProps {
   onToggleReview?: (problemId: string) => void;
   onWrongAttempt?: (problemId: string) => void;
   backLabel?: string;
+  /** Opens a guide chapter: the one this problem practises. */
+  onOpenChapter?: (chapterId: string) => void;
 }
 
 export default function ProblemWorkspace({
@@ -59,8 +63,18 @@ export default function ProblemWorkspace({
   onToggleReview,
   onWrongAttempt,
   backLabel = '목록으로 돌아가기',
+  onOpenChapter,
 }: ProblemWorkspaceProps) {
   const problemLanguage = problem.language || 'python';
+  // The guide chapter behind this problem, offered up front and again,
+  // more loudly, once an attempt has failed.
+  const guideChapter = onOpenChapter ? chapterForProblem(problem, allProblems) : undefined;
+  const [failedProblemId, setFailedProblemId] = useState<string | null>(null);
+  const failedHere = failedProblemId === problem.id;
+  const reportWrong = () => {
+    setFailedProblemId(problem.id);
+    onWrongAttempt?.(problem.id);
+  };
   // HTML and CSS problems share one editor: a single index.html with the CSS
   // in its <style>, like a one-file Live Server page.
   const isWeb = problemLanguage === 'html' || problemLanguage === 'css';
@@ -351,7 +365,7 @@ export default function ProblemWorkspace({
       if (res.error) {
         setConsoleError(res.error);
         setTestResults([]);
-        onWrongAttempt?.(problem.id);
+        reportWrong();
       } else if (res.testResults) {
         setTestResults(res.testResults);
         setHasTested(true);
@@ -378,12 +392,12 @@ export default function ProblemWorkspace({
             if (!viewedAnswer || isSolved) celebrate(100, 70);
           }
         } else {
-          onWrongAttempt?.(problem.id);
+          reportWrong();
         }
       }
     } catch (err: any) {
       setConsoleError(err.message || '실행 중 오류가 발생했습니다.');
-      onWrongAttempt?.(problem.id);
+      reportWrong();
     } finally {
       setIsRunning(false);
     }
@@ -461,7 +475,7 @@ export default function ProblemWorkspace({
     } else {
       setWorkspaceSuccess(false);
       setConsoleError('오답입니다. 다시 한번 생각해 보세요!');
-      onWrongAttempt?.(problem.id);
+      reportWrong();
       // 대항전: a quiz only counts when the first pick was right.
       if (!isSolved) logQuizMiss(problem.id);
     }
@@ -485,7 +499,7 @@ export default function ProblemWorkspace({
     } else {
       setWorkspaceSuccess(false);
       setConsoleError(`오답입니다. '${fillText}'은(는) 올바른 식별자가 아닙니다. 제약 조건을 확인하세요.`);
-      onWrongAttempt?.(problem.id);
+      reportWrong();
     }
   };
 
@@ -652,6 +666,17 @@ export default function ProblemWorkspace({
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: '600' }}>
                 {problem.category}
               </span>
+              {guideChapter && (
+                <button
+                  type="button"
+                  onClick={() => onOpenChapter?.(guideChapter.id)}
+                  title="이 문제에 필요한 개념을 학습 가이드에서 봐요"
+                  style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'transparent', border: 'none', padding: '0.2rem 0', fontSize: '0.75rem', fontWeight: 700, color: '#0969da', cursor: 'pointer', minWidth: 0 }}
+                >
+                  <BookOpen size={13} style={{ flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>가이드: {guideChapter.title}</span>
+                </button>
+              )}
             </div>
             <h2 style={{ fontSize: '1.4rem', fontWeight: '700', color: '#1a1a1a' }}>{problem.title}</h2>
           </div>
@@ -1262,6 +1287,22 @@ export default function ProblemWorkspace({
                 (web, plots) already say which condition failed. */}
             {!hasLabelledChecks && problem.type === 'coding' && correctnessResults.length > 0 && (
               <OutputComparison results={correctnessResults} />
+            )}
+
+            {failedHere && guideChapter && !solvedNow && !workspaceSuccess && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', padding: '0.6rem 0.8rem', background: '#f0f6ff', border: '1px solid #b6d4fe', fontSize: '0.78rem', lineHeight: 1.55, color: '#1a1a1a' }}>
+                <BookOpen size={15} style={{ color: '#0969da', flexShrink: 0 }} />
+                <span style={{ flex: 1, minWidth: '12rem' }}>
+                  막혔다면 정답을 보기 전에 <b>「{guideChapter.title}」</b> 챕터를 다시 읽어 보세요. 이 문제에 필요한 개념이 있어요.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenChapter?.(guideChapter.id)}
+                  style={{ background: '#0969da', color: '#ffffff', border: 'none', padding: '0.4rem 0.75rem', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                >
+                  챕터 열기
+                </button>
+              </div>
             )}
 
             {(solutionExplanations[problem.id] || shownAnswer || (solvedNow && alts?.length)) && (

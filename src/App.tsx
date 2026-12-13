@@ -36,6 +36,7 @@ import type { Problem } from './data/problems';
 import { parsePath, routeForState, nextHistoryAction } from './lib/routes';
 import type { ViewName } from './lib/routes';
 import type { DocCategory } from './data/docs';
+import { DOC_INDEX } from './data/docIndex';
 
 // Resolving /problems/<id> back to a Problem. Built once rather than a
 // find() per navigation.
@@ -86,6 +87,21 @@ function MainApp() {
   // be a real address. Undefined means "whatever the reader last had open",
   // which is what DocsViewer did on its own before.
   const [docCategory, setDocCategory] = useState<DocCategory | undefined>(INITIAL_ROUTE.docCategory);
+  // Set by a problem's "가이드" link; the guide opens on it once.
+  const [docChapterId, setDocChapterId] = useState<string | undefined>(undefined);
+  const handleOpenChapter = (chapterId: string) => {
+    const meta = DOC_INDEX.find((c) => c.id === chapterId);
+    if (!meta) return;
+    setSelectedProblem(null);
+    setDocChapterId(chapterId);
+    setDocCategory(meta.category);
+    setCurrentView('docs');
+  };
+  // Only the next open of the guide jumps there; after the reader moves on
+  // (another view, or a problem from the guide) it opens where they left off.
+  useEffect(() => {
+    if (docChapterId && (currentView !== 'docs' || selectedProblem)) setDocChapterId(undefined);
+  }, [currentView, selectedProblem, docChapterId]);
 
   const { user, profile, loading: isAuthLoading, pendingSaveCount, retryPendingSaves, syncSolvedToSupabase, syncSandboxRunsToSupabase, fetchUserSolvedIds, syncReviewProblemToSupabase, fetchUserReviewProblemIds, setAuthModalOpen, guestMergeResult, clearGuestMergeResult, idleLoggedOut, clearIdleLoggedOut, idleLimitMinutes } = useAuth();
 
@@ -523,6 +539,7 @@ print("변환 리스트:", result)
             onToggleReview={handleToggleReview}
             onWrongAttempt={handleWrongAttempt}
             backLabel={currentView === 'docs' ? '학습가이드로 돌아가기' : '목록으로 돌아가기'}
+            onOpenChapter={handleOpenChapter}
           />
         ) : currentView === 'dashboard' ? (
           <Dashboard
@@ -589,6 +606,7 @@ print("변환 리스트:", result)
               onSelectProblem={handleSelectProblem}
               category={docCategory}
               onCategoryChange={setDocCategory}
+              chapterId={docChapterId}
             />
           ) : (
             <LoginRequiredGate

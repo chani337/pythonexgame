@@ -2,13 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { docChapters } from '../data/docs';
 import type { DocCategory } from '../data/docs';
 import { runRust } from '../lib/rustPlayground';
-import type { DocChapter } from '../data/docs';
 import type { RunResponse } from '../hooks/usePyodide';
 import type { SqlResultTable } from '../hooks/useSqlRunner';
 import { optionOrder } from '../utils/optionOrder';
 import { BookOpen, Play, Share2, AlertCircle, RefreshCw, PanelLeftClose, PanelLeftOpen, Maximize2, Minimize2, Sparkles, CheckCircle2, Circle, HelpCircle, X, Search, ChevronRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { chapterQuizzes, quizAnswerId } from '../data/chapterQuizzes';
+import { chapterPosition, relatedProblems } from '../utils/chapterLinks';
 import type { Problem } from '../data/problems';
 
 interface DocsViewerProps {
@@ -27,6 +27,8 @@ interface DocsViewerProps {
   category?: DocCategory;
   /** Reports a tab change up so the address bar follows it. */
   onCategoryChange?: (category: DocCategory) => void;
+  /** Open on this chapter (a problem's "가이드" link). Read on mount only. */
+  chapterId?: string;
 }
 
 // Re-exported so existing imports from this module keep working; the type is
@@ -86,105 +88,6 @@ const DOC_CATEGORY_DESCRIPTIONS: Record<DocCategory, string> = {
   css: '선택자와 박스 모델부터 Flexbox, Grid, 애니메이션까지의 기본기와 Tailwind CSS, Sass, CSS Modules, Bootstrap 같은 여러 CSS 작성 방식을 정리했어요.',
 };
 
-// Suggests practice problems related to a chapter by matching keywords extracted
-// from the chapter title against each problem's category/title, scoped to the
-// same language. Best-effort: chapters with no matching problems (e.g. the
-// NumPy/Pandas/ML chapters) simply show no related-problems section.
-const ALGO_CHAPTER_PROBLEM_CATEGORIES: Record<string, string[]> = {
-  ALGO_1_BASICS: ['실전'],
-  ALGO_2_ARRAY_STRING: ['배열', '문자열', '누적합'],
-  ALGO_3_SORT: ['정렬'],
-  ALGO_4_HASH: ['해시맵'],
-  ALGO_5_STACK_QUEUE: ['스택', '큐'],
-  ALGO_6_TWO_POINTER: ['투포인터', '슬라이딩윈도우'],
-  ALGO_7_BINARY_SEARCH: ['이분탐색'],
-  ALGO_8_RECURSION: ['재귀', '백트래킹'],
-  ALGO_9_GREEDY: ['그리디'],
-  ALGO_10_DP: ['DP'],
-  ALGO_11_GRAPH: ['그래프'],
-  ALGO_12_EXTRA: ['트라이', '비트조작', '실전'],
-};
-
-const SQL_CHAPTER_PROBLEM_CATEGORIES: Record<string, string[]> = {
-  SQL_1_SELECT: ['SELECT'],
-  SQL_2_WHERE: ['WHERE', 'CASE WHEN'],
-  SQL_4_ORDER_BY: ['ORDER BY', 'ORDER BY/FETCH FIRST'],
-  SQL_3_SELECT_NULL: ['NULL 처리'],
-  SQL_5_GROUP_BY: ['GROUP BY', '집계함수'],
-  SQL_7_JOIN: ['JOIN'],
-  SQL_8_SUBQUERY: ['서브쿼리'],
-  SQL_9_SET_OPERATOR: ['집합연산자'],
-  SQL_10_WINDOW_FUNCTION: ['윈도우함수'],
-  SQL_12_DDL_DML: ['DML', 'DDL'],
-  SQL_13_CTE_TCL_DCL: ['재귀CTE'],
-};
-
-// Rust: by the problem categories in rust/problems.md.
-const RUST_CHAPTER_PROBLEM_CATEGORIES: Record<string, string[]> = {
-  RUST_1_START: ['Rust 소개', '변수와 출력'],
-  RUST_2_VARIABLES: ['변수와 가변성', '자료형'],
-  RUST_3_FUNCTIONS: ['함수', '제어문', '반복문'],
-  RUST_4_OWNERSHIP: ['소유권'],
-  RUST_5_BORROWING: ['빌림과 참조'],
-  RUST_6_STRUCTS: ['구조체'],
-  RUST_7_ENUMS: ['enum과 match', 'Option과 Result'],
-  RUST_8_ERRORS: ['Option과 Result'],
-  RUST_9_COLLECTIONS: ['컬렉션'],
-  RUST_10_TRAITS: ['트레이트'],
-  RUST_11_ITERATORS: ['반복자와 클로저'],
-  RUST_12_LIFETIMES: ['수명', '챌린지'],
-};
-
-function getRelatedProblems(chapter: DocChapter, allProblems: Problem[]): Problem[] {
-  // HTML/CSS problem categories are written to appear verbatim in their
-  // chapter's title ('폼' in "HTML 5. 폼(Form) 태그 총정리"), because the
-  // keyword split below drops one-syllable words and every title shares the
-  // "HTML"/"CSS" prefix, which would match all of them.
-  if (chapter.category === 'html' || chapter.category === 'css') {
-    return allProblems
-      .filter((p) => p.language === chapter.category && chapter.title.includes(p.category))
-      .slice(0, 4);
-  }
-
-  // SQL: explicit, because the title keyword match below is noisy for SQL
-  // ("BY" in "ORDER BY" also matches GROUP BY problems).
-  if (chapter.category === 'sql') {
-    const cats = SQL_CHAPTER_PROBLEM_CATEGORIES[chapter.id] ?? [];
-    return allProblems.filter((p) => p.language === 'sql' && cats.includes(p.category)).slice(0, 4);
-  }
-
-  // Algorithm: explicit, like SQL -- '배열' and '문자열' are also Python's.
-  if (chapter.category === 'algorithm') {
-    const cats = ALGO_CHAPTER_PROBLEM_CATEGORIES[chapter.id] ?? [];
-    return allProblems.filter((p) => p.language === 'algorithm' && cats.includes(p.category)).slice(0, 4);
-  }
-
-  if (chapter.category === 'rust') {
-    const cats = RUST_CHAPTER_PROBLEM_CATEGORIES[chapter.id] ?? [];
-    return allProblems.filter((p) => p.language === 'rust' && cats.includes(p.category)).slice(0, 4);
-  }
-
-  // Theory tabs: no problem set of their own yet.
-  if (chapter.category === 'ml' || chapter.category === 'llm') return [];
-
-  const lang = chapter.category === 'java' ? 'java' : chapter.category === 'js' ? 'js' : chapter.category === 'c' ? 'c' : 'python';
-
-  const cleanTitle = chapter.title
-    .replace(/^(SQL|Java|JS|C)\s*\d+\.\s*/i, '')
-    .replace(/^\d+[.\-]\s*/, '')
-    .replace(/[()&/,]/g, ' ')
-    .replace(/(정리|기초|입문|마스터|핵심)/g, '')
-    .trim();
-
-  const keywords = Array.from(new Set(cleanTitle.split(/[\s_]+/).filter((w) => w.length >= 2)));
-  if (keywords.length === 0) return [];
-
-  return allProblems
-    .filter((p) => (p.language || 'python') === lang)
-    .filter((p) => keywords.some((kw) => p.category.includes(kw) || p.title.includes(kw) || kw.includes(p.category)))
-    .slice(0, 4);
-}
-
 export default function DocsViewer({
   runPythonCode,
   runSqlCode,
@@ -194,11 +97,16 @@ export default function DocsViewer({
   onSelectProblem,
   category,
   onCategoryChange,
+  chapterId,
 }: DocsViewerProps) {
   // Remember the last-viewed category/chapter so returning here (e.g. via a
   // related-problem's "back" button, which unmounts this component) restores
   // where the reader left off instead of resetting to Python chapter 1.
+  // A linked chapter (from a problem) beats both the URL and the last visit.
+  const linked = chapterId ? chapterPosition(docChapters, chapterId) : undefined;
+  const linkedCategory = linked?.category as DocCategory | undefined;
   const [selectedCategory, setSelectedCategory] = useState<DocCategory>(() => {
+    if (linkedCategory) return linkedCategory;
     // The URL wins when it names a category, so /docs/css opens CSS even if
     // the reader was last in Python.
     if (category) return category;
@@ -206,6 +114,7 @@ export default function DocsViewer({
     return DOC_CATEGORIES.some((cat) => cat.key === saved) ? (saved as DocCategory) : 'python';
   });
   const [selectedChapterIdx, setSelectedChapterIdx] = useState<number>(() => {
+    if (linked) return linked.index;
     const saved = localStorage.getItem('pyquests_docs_last_chapter_idx');
     return saved !== null ? JSON.parse(saved) : 0;
   });
@@ -352,7 +261,7 @@ export default function DocsViewer({
   const isActiveChapterRead = readChapterIds.includes(activeChapter.id);
   const activeQuiz = chapterQuizzes.find((q) => q.chapterId === activeChapter.id);
   const activeQuizId = activeQuiz ? quizAnswerId(activeQuiz) : activeChapter.id;
-  const relatedProblems = getRelatedProblems(activeChapter, problems);
+  const relatedProblemList = relatedProblems(activeChapter, problems).slice(0, 4);
 
   // Auto-mark the chapter as read once every quiz question is answered correctly
   useEffect(() => {
@@ -594,13 +503,13 @@ export default function DocsViewer({
           return null;
         })}
         {renderChapterQuiz()}
-        {relatedProblems.length > 0 && (
+        {relatedProblemList.length > 0 && (
           <div style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-subtle)' }}>
             <h4 style={{ fontSize: '0.85rem', fontWeight: '700', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               🎯 관련 문제 풀어보기
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {relatedProblems.map((problem) => (
+              {relatedProblemList.map((problem) => (
                 <button
                   key={problem.id}
                   onClick={() => onSelectProblem(problem)}
