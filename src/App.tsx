@@ -24,6 +24,7 @@ const DocsViewer = lazyWithReload(() => import('./components/DocsViewer'));
 const Board = lazyWithReload(() => import('./components/Board'));
 const Changelog = lazyWithReload(() => import('./components/Changelog'));
 const ContestManage = lazyWithReload(() => import('./components/ContestManage'));
+const MysteryGame = lazyWithReload(() => import('./components/MysteryGame'));
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import type { GuestMergeResult } from './contexts/AuthContext';
 import { ContestProvider } from './contexts/ContestContext';
@@ -610,6 +611,8 @@ print("변환 리스트:", result)
           <ContestManage />
         ) : currentView === 'legal' ? (
           <LegalPage />
+        ) : currentView === 'mystery' ? (
+          <MysteryGame runSqlCode={runSqlCode} onMarkSolved={handleMarkSolved} onBack={() => setCurrentView('dashboard')} />
         ) : (
           <div style={{ padding: '2rem', textAlign: 'center' }}>404 Not Found</div>
         )}

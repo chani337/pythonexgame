@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ClipboardList, LayoutDashboard, BookOpen, Terminal, Music, GraduationCap, MessageCircle, Megaphone, Menu, X, UserCheck, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Edit3, Sun, Moon, Smartphone, UserPlus } from 'lucide-react';
+import { ClipboardList, LayoutDashboard, BookOpen, Terminal, Music, GraduationCap, MessageCircle, Megaphone, Fingerprint, Menu, X, UserCheck, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Edit3, Sun, Moon, Smartphone, UserPlus } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useContest } from '../contexts/ContestContext';
 import { useDarkMode } from '../hooks/useDarkMode';
@@ -108,6 +108,7 @@ export default function Sidebar({
     { id: 'sandbox', name: '샌드박스', icon: Terminal },
     { id: 'music', name: '코드 음악', icon: Music },
     { id: 'docs', name: '학습 가이드', icon: GraduationCap },
+    { id: 'mystery', name: 'SQL 추리 게임', icon: Fingerprint },
     ...(contestMenu ? [contestMenu] : []),
     { id: 'board', name: '고객센터', icon: MessageCircle },
     { id: 'changelog', name: '업데이트', icon: Megaphone },
@@ -509,7 +510,7 @@ export default function Sidebar({
           {/* 고객센터/업데이트 live in the 더보기 panel instead of the primary
               row -- with icon/text sizes bumped up, a 5th+ destination here
               made every label wrap to two lines. */}
-          {menuItems.filter((item) => item.id !== 'board' && item.id !== 'changelog' && item.id !== 'install' && item.id !== 'contest' && item.id !== 'music').map((item) => {
+          {menuItems.filter((item) => item.id !== 'board' && item.id !== 'changelog' && item.id !== 'install' && item.id !== 'contest' && item.id !== 'music' && item.id !== 'mystery').map((item) => {
             const IconComponent = item.icon;
             const isActive = currentView === item.id;
             return (
@@ -745,6 +746,27 @@ export default function Sidebar({
             >
               <Music size={16} />
               코드 음악
+            </button>
+            <button
+              onClick={() => {
+                onViewChange('mystery');
+                setMobileMenuOpen(false);
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                background: currentView === 'mystery' ? '#1a1a1a' : 'transparent',
+                border: '1px solid var(--border-subtle)',
+                padding: '0.6rem 0.75rem',
+                fontSize: '0.8rem',
+                fontWeight: '600',
+                color: currentView === 'mystery' ? '#ffffff' : '#1a1a1a',
+                cursor: 'pointer',
+              }}
+            >
+              <Fingerprint size={16} />
+              SQL 추리 게임
             </button>
             <button
               onClick={() => {

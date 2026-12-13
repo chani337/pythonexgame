@@ -11,7 +11,7 @@
 // routing table something tests can assert on directly.
 import type { DocCategory } from '../data/docs';
 
-export type ViewName = 'dashboard' | 'problems' | 'sandbox' | 'music' | 'docs' | 'board' | 'changelog' | 'contest' | 'legal';
+export type ViewName = 'dashboard' | 'problems' | 'sandbox' | 'music' | 'docs' | 'board' | 'changelog' | 'contest' | 'legal' | 'mystery';
 
 export interface Route {
   view: ViewName;
@@ -36,6 +36,8 @@ const VIEW_SEGMENTS: Record<Exclude<ViewName, 'dashboard'>, true> = {
   contest: true,
   // 이용약관 · 개인정보 처리방침
   legal: true,
+  // 사라진 트리의 별 (SQL detective game)
+  mystery: true,
 };
 
 // App paths with nothing for a search engine: they need a login and a role.
