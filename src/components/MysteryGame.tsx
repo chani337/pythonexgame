@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft, Cctv, DoorOpen, Footprints, Gavel, Heart, NotebookPen, Play, Receipt, RotateCcw, Wifi,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import './MysteryGame.css';
 import CodeEditor from './CodeEditor';
 import { ChibiPaperDoll } from './AvatarRig';
@@ -9,7 +13,6 @@ import { solutionCode } from '../data/solutionCode';
 import { decodeAnswer } from '../utils/answerObfuscation';
 import { sqlOrderMatters } from '../utils/grading';
 import type { SqlResultTable, SqlRunResult } from '../hooks/useSqlRunner';
-import type { EquippedWardrobe } from '../utils/petWardrobe';
 import {
   ACCOMPLICE, CHAPTERS, COCOA_SUSPECTS, CONFESS, CULPRIT, ENDING, GUARD, INTRO, MAX_HEARTS,
   STAIR_SUSPECTS, SUSPECT_BY_ID,
@@ -19,7 +22,7 @@ import type { Line } from '../data/mysteryStory';
 // Detective game over the SQL mystery. Each chapter is one mystery_N
 // problem, graded the same way as its problem page and recorded as solved
 // through onMarkSolved; the interrogation and the final accusation are the
-// game around them.
+// game around them. The only character drawn is the player's own.
 
 type RunSql = (code: string, testCases?: { input: string; expected: string }[], testRunnerCode?: string,
   datasetId?: string, checkSql?: string, ignoreRowOrder?: boolean) => Promise<unknown>;
@@ -52,6 +55,8 @@ const TABLES: [string, string][] = [
   ['cctv_notes', 'note_id, camera, noted_at, note'],
 ];
 
+const EVIDENCE_ICONS: Record<string, LucideIcon> = { cctv: Cctv, stairs: DoorOpen, cocoa: Receipt, wifi: Wifi, follow: Footprints };
+
 const storageKey = (userId?: string) => `pyquests_mystery_star_${userId || 'guest'}`;
 
 function load(userId?: string): Progress {
@@ -61,10 +66,6 @@ function load(userId?: string): Progress {
   } catch {
     return FRESH;
   }
-}
-
-function Doll({ look }: { look: EquippedWardrobe }) {
-  return <ChibiPaperDoll equipped={look} />;
 }
 
 function ResultTable({ table, limit = 50 }: { table: SqlResultTable; limit?: number }) {
@@ -80,14 +81,26 @@ function ResultTable({ table, limit = 50 }: { table: SqlResultTable; limit?: num
           ))}
         </tbody>
       </table>
-      {table.rows.length > limit && <div className="mg-result-more">… 외 {table.rows.length - limit}행 (전체 {table.rows.length}행)</div>}
+      {table.rows.length > limit && <div className="mg-result-more">외 {table.rows.length - limit}행 (전체 {table.rows.length}행)</div>}
+    </div>
+  );
+}
+
+function Trust({ hearts }: { hearts: number }) {
+  return (
+    <div className="mg-trust" role="img" aria-label={`신뢰도 ${hearts}/${MAX_HEARTS}`} title="신뢰도: 틀린 증거를 내밀면 줄어요">
+      {Array.from({ length: MAX_HEARTS }, (_, i) => (
+        <Heart key={i} size={15} className={i < hearts ? '' : 'off'} fill="currentColor" strokeWidth={0} />
+      ))}
     </div>
   );
 }
 
 export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const myLook = useSelfEquipped();
+  const myName = profile?.display_name || user?.email?.split('@')[0] || '게스트 탐정';
+
   // Progress is per account. Kept with the key it was loaded for, so signing
   // in or out swaps it before anything is saved under the wrong key.
   const key = storageKey(user?.id);
@@ -104,14 +117,14 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
   }, [saved]);
   const update = (patch: Partial<Progress>) => setProgress((p) => ({ ...p, ...patch }));
 
-  // Dialogue: a queue of lines, advanced by clicking.
+  // The statement record: the current conversation, revealed a line at a time.
   const [queue, setQueue] = useState<Line[]>([]);
   const [lineIndex, setLineIndex] = useState(0);
   const say = (lines: Line[]) => {
     setQueue(lines);
     setLineIndex(0);
   };
-  const line = queue[lineIndex];
+  const talking = lineIndex < queue.length;
 
   const [selected, setSelected] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -138,10 +151,10 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
   const problem = useMemo(() => problems.find((p) => p.id === chapter.problemId)!, [chapter.problemId]);
   const code = progress.drafts[chapter.problemId] ?? '';
 
-  // Who's on the badge row.
   const visible = progress.solved >= 2 ? [...STAIR_SUSPECTS, ...(progress.solved >= 5 ? [ACCOMPLICE] : [])] : [];
   const cleared = (id: string) => progress.solved >= 3 && STAIR_SUSPECTS.includes(id) && !COCOA_SUSPECTS.includes(id);
   const evidenceOwned = CHAPTERS.slice(0, progress.solved).map((c) => c.evidence);
+  const nameOf = (who: string) => (who === 'guard' ? GUARD.name : who === 'me' ? myName : SUSPECT_BY_ID.get(who)?.name ?? who);
 
   const loseHeart = (lines: Line[]) => {
     const hearts = progress.hearts - 1;
@@ -168,7 +181,9 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
           solved: p.solved + 1,
           results: table ? { ...p.results, [ev.id]: { ...table, rows: table.rows.slice(0, 30) } } : p.results,
         }));
-        setStatus({ ok: true, text: `🔎 단서 확보! 「${ev.name}」을(를) 증거품에 추가했어요.` });
+        // The answer lives on the evidence card now; the next clue starts clean.
+        setLastTable(null);
+        setStatus({ ok: true, text: `단서를 확보했어요. 결과는 증거 「${ev.name}」에서 다시 볼 수 있어요.` });
         setNewEvidence(ev.id);
         setShowHints(false);
         say(chapter.after);
@@ -206,7 +221,7 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
       setLastTable(null);
       say(CONFESS);
     } else {
-      loseHeart([{ who: selected, text: s.shrug }, { who: 'guard', text: '이 증거로는 흔들리지 않네요… 신뢰도가 떨어졌어요.' }]);
+      loseHeart([{ who: selected, text: s.shrug }, { who: 'guard', text: '이 증거로는 흔들리지 않네요. 신뢰도가 떨어졌어요.' }]);
     }
   };
 
@@ -221,7 +236,7 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
         : partner !== ACCOMPLICE ? '범인은 맞는 것 같은데, 공범은 다른 사람 같아요.'
           : culpritEv !== 'wifi' ? '범인의 거짓말을 직접 무너뜨린 증거가 뭐였죠?'
             : '공범이 늘 곁에 있었다는 걸 보여 주는 증거가 필요해요.';
-    loseHeart([{ who: 'guard', text: `음… ${hint}` }]);
+    loseHeart([{ who: 'guard', text: hint }]);
   };
 
   const endClimax = () => {
@@ -239,84 +254,107 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
     say(INTRO);
   };
 
-  // Who stands in the scene: the speaker, else whoever was last questioned.
-  const speakerId = line?.who ?? selected ?? 'guard';
-  const speakerLook = (() => {
-    if (speakerId === 'guard') return GUARD.look;
-    if (speakerId === 'me') return myLook;
-    const s = SUSPECT_BY_ID.get(speakerId);
-    if (!s) return GUARD.look;
-    return line?.expr ? { ...s.look, expr: line.expr } : s.look;
-  })();
-  const speakerName = speakerId === 'guard' ? GUARD.name : speakerId === 'me' ? '나 (탐정)' : SUSPECT_BY_ID.get(speakerId)?.name;
   const idleText =
-    stage === 'confront' ? '거짓말한 사람의 출입증을 누르고, 「증거 제시」로 증거를 들이밀어 보세요.'
-      : stage === 'accuse' ? '최종 추리 시간이에요. 오른쪽에서 범인과 공범, 결정적 증거를 골라 주세요.'
-        : stage === 'done' ? '별은 무사히 돌아왔어요. 메리 크리스마스, 탐정님! 🎄'
-          : selected && line === undefined ? '다른 사람에게도 물어보거나, 단말기로 다음 단서를 찾아보세요.'
-            : `다음 단서: ${chapter.title}. 오른쪽 수사 단말기에서 SQL을 실행해 보세요.`;
+    stage === 'confront' ? '거짓말한 사람의 이름을 고르고 「증거 제시」로 말을 뒤집으세요.'
+      : stage === 'accuse' ? '최종 추리예요. 범인과 공범, 각자의 결정적 증거를 고르세요.'
+        : stage === 'done' ? '별은 무사히 제자리로 돌아왔어요. 메리 크리스마스, 탐정님.'
+          : visible.length && !selected ? '용의자 이름을 눌러 진술을 듣거나, 단말기로 다음 단서를 찾으세요.'
+            : `다음 단서는 「${chapter.title}」예요. 단말기에서 SQL을 실행하세요.`;
 
   if (stage === 'title') {
     return (
       <div className="mg-root">
-        <div className="mg-top"><button className="mg-btn" onClick={onBack}>← 나가기</button></div>
-        <div className="mg-title-card">
-          <div className="mg-star">⭐</div>
-          <h2>사라진 트리의 별</h2>
-          <p>
-            12월 24일 밤, 학원 로비 트리의 별이 사라졌다. 남은 건 1만 4천 줄의 건물 기록뿐.
-            SQL로 단서를 모으고, 용의자를 심문하고, 범인을 지목하라.
-          </p>
-          <p style={{ fontSize: '0.76rem' }}>SQL 추리 사건 5문제를 게임으로 풀어요. 단서를 찾으면 문제도 푼 걸로 기록돼요.</p>
-          <button className="mg-btn mg-btn-gold" style={{ fontSize: '0.95rem', padding: '0.7rem 1.6rem' }}
-            onClick={() => { update({ started: true }); say(INTRO); }}>
-            🕵️ 수사 시작
-          </button>
+        <div className="mg-head">
+          <button className="mg-btn mg-back" onClick={onBack}><ArrowLeft size={16} />나가기</button>
+        </div>
+        <div className="mg-cover">
+          <div className="mg-cover-text">
+            <span className="mg-label">사건 기록 1224 · PYQUESTS 코딩학원</span>
+            <h1 className="mg-cover-title">사라진<br />트리의 <em>별</em></h1>
+            <p className="mg-cover-lead">
+              12월 24일 밤 9시 47분, 로비 트리 꼭대기의 별이 사라졌다. 남은 건 건물이 기억하는 기록뿐이다.
+              SQL로 단서를 캐고, 진술을 듣고, 거짓말을 무너뜨려라.
+            </p>
+            <div className="mg-cover-facts">
+              <div><b>14,000</b><span>줄의 건물 기록</span></div>
+              <div><b>8</b><span>명의 용의자</span></div>
+              <div><b>5</b><span>개의 단서</span></div>
+            </div>
+            <div className="mg-cover-cta">
+              <button className="mg-btn mg-btn-primary" onClick={() => { update({ started: true }); say(INTRO); }}>
+                수사 시작
+              </button>
+              <span className="mg-cover-note">단서를 찾으면 SQL 추리 사건 문제도 푼 걸로 기록돼요.</span>
+            </div>
+          </div>
+          <div className="mg-cover-figure" aria-hidden="true"><ChibiPaperDoll equipped={myLook} /></div>
         </div>
       </div>
     );
   }
 
+  const shown = talking ? queue.slice(0, lineIndex + 1) : queue;
+
   return (
     <div className="mg-root">
-      <div className="mg-top">
-        <button className="mg-btn" onClick={onBack}>← 나가기</button>
-        <h2 className="mg-title">사라진 트리의 별<small>PyQuests 코딩학원 경비실 · 12월 24일 밤</small></h2>
-        <div className="mg-steps" aria-label={`단서 ${progress.solved}/5`}>
-          {CHAPTERS.map((c, i) => <span key={c.problemId} className={`mg-step ${i < progress.solved ? 'mg-step-on' : ''}`} />)}
+      <div className="mg-head">
+        <button className="mg-btn mg-back" onClick={onBack}><ArrowLeft size={16} />나가기</button>
+        <div className="mg-case">
+          <span className="mg-label">사건 기록 1224</span>
+          <h2 className="mg-case-title">사라진 트리의 별</h2>
         </div>
-        <div className="mg-hearts" aria-label={`신뢰도 ${progress.hearts}/${MAX_HEARTS}`} title="신뢰도: 틀린 증거를 내밀면 줄어요">
-          {Array.from({ length: MAX_HEARTS }, (_, i) => <span key={i} className={i < progress.hearts ? '' : 'mg-heart-off'}>❤️</span>)}
+        <div className="mg-progress">
+          <div className="mg-clues">
+            <span>단서 {progress.solved}/5</span>
+            <span className="mg-clue-bar" aria-hidden="true">
+              {CHAPTERS.map((c, i) => <span key={c.problemId} className={i < progress.solved ? 'on' : ''} />)}
+            </span>
+          </div>
+          <Trust hearts={progress.hearts} />
         </div>
       </div>
 
-      <div className="mg-main">
-        {/* Scene */}
-        <div className="mg-scene">
-          <div className="mg-sign">PYQUESTS ACADEMY · 경비실</div>
-          <div className="mg-window" />
-          <div key={speakerId + (line?.expr ?? '')} className="mg-speaker mg-speaker-enter"><Doll look={speakerLook} /></div>
-          <div className="mg-desk"><div className="mg-desk-lamp" /></div>
-          <div className="mg-bubble" aria-live="polite">
-            <span className="mg-bubble-name">{line ? speakerName : GUARD.name}</span>
-            <div>{line ? line.text : idleText}</div>
-            {line && (
-              <div className="mg-bubble-next">
-                <button onClick={() => setLineIndex((i) => i + 1)}>{lineIndex < queue.length - 1 ? '다음 ▶' : '닫기 ▶'}</button>
-              </div>
+      <div className="mg-body">
+        {/* The detective (you) and the statement record */}
+        <section className="mg-scene" aria-label="진술 기록">
+          <div className="mg-detective">
+            <div className="mg-detective-doll" aria-hidden="true"><ChibiPaperDoll equipped={myLook} /></div>
+            <div className="mg-detective-meta">
+              <span className="mg-label">담당 탐정</span>
+              <div className="mg-detective-name">{myName}</div>
+              <div className="mg-detective-note">{idleText}</div>
+            </div>
+          </div>
+          <div className="mg-record">
+            <div className="mg-record-log" aria-live="polite">
+              {shown.length === 0 && <p className="mg-empty">아직 기록된 진술이 없어요.</p>}
+              {shown.map((l, i) => (
+                <div key={i} className={`mg-say ${talking && i === lineIndex ? 'now' : ''} ${l.who === CULPRIT && progress.confronted ? 'lie' : ''}`}>
+                  <span className="mg-say-who">{nameOf(l.who)}</span>
+                  <span className="mg-say-text">{l.text}</span>
+                </div>
+              ))}
+            </div>
+            {talking && (
+              <button className="mg-btn mg-record-next" onClick={() => setLineIndex((i) => i + 1)}>
+                {lineIndex < queue.length - 1 ? '다음 진술' : '기록 덮기'}
+              </button>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Terminal / accusation */}
-        <div className="mg-term">
+        {/* Terminal / interrogation / accusation */}
+        <section className="mg-desk">
           {stage === 'query' && (
             <>
-              <div className="mg-term-head">💻 수사 단말기 <b>단서 {progress.solved + 1}. {chapter.title}</b></div>
-              <div className="mg-term-body">
-                <div className="mg-goal">{chapter.goal}</div>
+              <div className="mg-desk-head">
+                <span className="mg-label">단서 {progress.solved + 1}</span>
+                <h3 className="mg-desk-title">{chapter.title}</h3>
+              </div>
+              <div className="mg-desk-body">
+                <p className="mg-goal">{chapter.goal}</p>
                 <div className="mg-tables">
-                  {TABLES.map(([t, cols]) => <span key={t} className="mg-chip"><b>{t}</b> ({cols})</span>)}
+                  {TABLES.map(([t, cols]) => <span key={t}><b>{t}</b>({cols})</span>)}
                 </div>
                 <div className="mg-editor">
                   <CodeEditor
@@ -327,14 +365,17 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
                     onSubmitShortcut={run}
                   />
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <button className="mg-btn mg-btn-gold" onClick={run} disabled={running || !code.trim()}>
-                    {running ? '조회 중…' : '▶ 조회 (Ctrl+Enter)'}
+                <div className="mg-actions">
+                  <button className="mg-btn mg-btn-primary" onClick={run} disabled={running || !code.trim()}>
+                    <Play size={14} />{running ? '조회 중' : '조회하기'}
                   </button>
-                  <button className="mg-btn" onClick={() => setShowHints((v) => !v)}>💡 수사 메모 {showHints ? '접기' : '보기'}</button>
+                  <button className="mg-btn" onClick={() => setShowHints((v) => !v)} aria-expanded={showHints}>
+                    <NotebookPen size={14} />수사 메모
+                  </button>
+                  <span className="mg-cover-note">Ctrl+Enter로도 조회돼요.</span>
                 </div>
                 {showHints && <ul className="mg-hints">{problem.constraints.map((c) => <li key={c}>{c}</li>)}</ul>}
-                {status && <div className={`mg-status ${status.ok ? 'mg-status-ok' : 'mg-status-bad'}`}>{status.text}</div>}
+                {status && <p className={`mg-status ${status.ok ? 'ok' : 'bad'}`}>{status.text}</p>}
                 {lastTable && <ResultTable table={lastTable} />}
               </div>
             </>
@@ -342,15 +383,20 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
 
           {stage === 'confront' && (
             <>
-              <div className="mg-term-head">🗣️ 심문 <b>거짓말을 무너뜨려라</b></div>
-              <div className="mg-term-body">
-                <div className="mg-goal">
-                  세 사람 모두 "21시 30분부터 2층 자습실에 있었다"고 했어요. 거짓말한 사람의 출입증을 고르고, 그 말을 뒤집을 증거를 제시하세요.
+              <div className="mg-desk-head">
+                <span className="mg-label">심문</span>
+                <h3 className="mg-desk-title">거짓말을 무너뜨려라</h3>
+              </div>
+              <div className="mg-desk-body">
+                <p className="mg-goal">
+                  세 사람 모두 “21시 30분부터 2층 자습실에 있었다”고 했어요. 아래 용의자 중 거짓말한 사람을 고르고,
+                  그 말을 뒤집을 증거를 내미세요. 틀리면 신뢰도가 하나 줄어요.
+                </p>
+                <div className="mg-actions">
+                  <button className="mg-btn mg-btn-primary" disabled={!selected || cleared(selected)} onClick={() => setPresenting(true)}>
+                    <Gavel size={14} />{selected ? `${SUSPECT_BY_ID.get(selected)?.name}에게 증거 제시` : '용의자를 먼저 고르세요'}
+                  </button>
                 </div>
-                <div className="mg-status">지금 고른 사람: {selected ? SUSPECT_BY_ID.get(selected)?.name : '없음 (아래 출입증을 눌러 주세요)'}</div>
-                <button className="mg-btn mg-btn-gold" disabled={!selected || cleared(selected)} onClick={() => setPresenting(true)}>
-                  📂 증거 제시
-                </button>
                 {progress.results.wifi && <ResultTable table={progress.results.wifi} />}
               </div>
             </>
@@ -358,90 +404,107 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
 
           {stage === 'accuse' && (
             <>
-              <div className="mg-term-head">⚖️ 최종 추리 <b>범인과 증거를 짝지어라</b></div>
-              <div className="mg-term-body">
+              <div className="mg-desk-head">
+                <span className="mg-label">최종 추리</span>
+                <h3 className="mg-desk-title">범인과 증거를 짝지어라</h3>
+              </div>
+              <div className="mg-desk-body">
                 {([['culprit', 'culpritEv', '범인'], ['partner', 'partnerEv', '공범']] as const).map(([who, ev, label]) => (
-                  <div key={who}>
-                    <div className="mg-row-title">{label}</div>
-                    <div className="mg-pick-grid">
+                  <div key={who} className="mg-choice-group">
+                    <span className="mg-label">{label}</span>
+                    <div className="mg-choices">
                       {visible.filter((id) => !cleared(id)).map((id) => (
-                        <button key={id} className={`mg-pick ${accuse[who] === id ? 'mg-pick-on' : ''}`}
+                        <button key={id} className={`mg-choice ${accuse[who] === id ? 'on' : ''}`} aria-pressed={accuse[who] === id}
                           onClick={() => setAccuse((a) => ({ ...a, [who]: id }))}>{SUSPECT_BY_ID.get(id)!.name}</button>
                       ))}
                     </div>
-                    <div className="mg-row-title">{label}의 결정적 증거</div>
-                    <div className="mg-pick-grid">
-                      {evidenceOwned.map((e) => (
-                        <button key={e.id} className={`mg-pick ${accuse[ev] === e.id ? 'mg-pick-on' : ''}`}
-                          onClick={() => setAccuse((a) => ({ ...a, [ev]: e.id }))}>{e.icon} {e.name}</button>
-                      ))}
+                    <span className="mg-label">{label}의 결정적 증거</span>
+                    <div className="mg-choices">
+                      {evidenceOwned.map((e) => {
+                        const Icon = EVIDENCE_ICONS[e.id];
+                        return (
+                          <button key={e.id} className={`mg-choice ${accuse[ev] === e.id ? 'on' : ''}`} aria-pressed={accuse[ev] === e.id}
+                            onClick={() => setAccuse((a) => ({ ...a, [ev]: e.id }))}><Icon size={14} />{e.name}</button>
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
-                <button className="mg-btn mg-btn-gold" style={{ fontSize: '0.95rem' }}
-                  disabled={!accuse.culprit || !accuse.culpritEv || !accuse.partner || !accuse.partnerEv}
-                  onClick={submitAccusation}>
-                  👉 범인은 바로 너야!
-                </button>
+                <div className="mg-actions">
+                  <button className="mg-btn mg-btn-accuse"
+                    disabled={!accuse.culprit || !accuse.culpritEv || !accuse.partner || !accuse.partnerEv}
+                    onClick={submitAccusation}>
+                    범인을 지목한다
+                  </button>
+                </div>
               </div>
             </>
           )}
 
           {stage === 'done' && (
             <>
-              <div className="mg-term-head">✅ 사건 해결 <b>사라진 트리의 별</b></div>
-              <div className="mg-term-body" style={{ alignItems: 'flex-start' }}>
-                <div className="mg-goal">
+              <div className="mg-desk-head">
+                <span className="mg-label">사건 종결</span>
+                <h3 className="mg-desk-title">별은 제자리로 돌아왔다</h3>
+              </div>
+              <div className="mg-desk-body">
+                <p className="mg-goal">
                   1만 4천 줄의 기록 속에서 WHERE, JOIN, 서브쿼리, LEFT JOIN, 셀프 조인으로 진실을 찾아냈어요.
-                  남은 신뢰도 {'❤️'.repeat(progress.hearts)}
+                  추리 사건 5문제가 모두 푼 문제로 기록됐어요.
+                </p>
+                <div className="mg-actions">
+                  <span className="mg-label">남은 신뢰도</span>
+                  <Trust hearts={progress.hearts} />
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--mg-dim)' }}>추리 사건 5문제가 모두 푼 문제로 기록됐어요.</div>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button className="mg-btn" onClick={restart}>🔁 처음부터 다시</button>
-                  <button className="mg-btn mg-btn-gold" onClick={onBack}>나가기</button>
+                <div className="mg-actions">
+                  <button className="mg-btn" onClick={restart}><RotateCcw size={14} />처음부터 다시</button>
+                  <button className="mg-btn mg-btn-primary" onClick={onBack}>나가기</button>
                 </div>
               </div>
             </>
           )}
-        </div>
+        </section>
       </div>
 
-      {/* Badges */}
-      <div>
-        <div className="mg-row-title">용의자 출입증 {visible.length === 0 ? <em>3층 출입 기록을 찾으면 나타나요</em> : <em>눌러서 이야기 듣기</em>}</div>
-        <div className="mg-badges">
-          {visible.map((id) => {
-            const s = SUSPECT_BY_ID.get(id)!;
-            const off = cleared(id);
-            return (
-              <button key={id} className={`mg-badge ${selected === id ? 'mg-badge-on' : ''} ${off ? 'mg-badge-cleared' : ''}`}
-                onClick={() => talkTo(id)} aria-label={`${s.name} 이야기 듣기`}>
-                <div className="mg-badge-strap" />
-                <div className="mg-badge-photo"><div><Doll look={s.look} /></div></div>
-                <div className="mg-badge-name">{s.name}</div>
-                <div className="mg-badge-class">{s.className}</div>
-                {off && <span className="mg-stamp">혐의 없음</span>}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Evidence */}
-      <div>
-        <div className="mg-row-title">증거품 <em>눌러서 자세히 보기</em></div>
-        <div className="mg-evidence">
-          {CHAPTERS.map((c, i) =>
-            i < progress.solved ? (
-              <button key={c.evidence.id} className={`mg-card ${newEvidence === c.evidence.id ? 'mg-card-new' : ''}`}
-                onClick={() => setViewEvidence(c.evidence.id)}>
-                <span className="mg-card-icon">{c.evidence.icon}</span>
-                <span className="mg-card-name">{c.evidence.name}</span>
-              </button>
-            ) : (
-              <div key={c.evidence.id} className="mg-card mg-card-empty">? 단서 {i + 1}</div>
-            ),
+      {/* Suspects and evidence */}
+      <div className="mg-files">
+        <div className="mg-file-row">
+          <span className="mg-label">용의자</span>
+          {visible.length === 0 ? (
+            <span className="mg-empty">3층 출입 기록을 찾으면 용의자가 드러나요.</span>
+          ) : (
+            <div className="mg-chips">
+              {visible.map((id) => {
+                const s = SUSPECT_BY_ID.get(id)!;
+                const off = cleared(id);
+                const liar = id === CULPRIT && progress.confronted;
+                return (
+                  <button key={id} className={`mg-suspect ${selected === id ? 'on' : ''} ${off ? 'cleared' : ''} ${liar ? 'liar' : ''}`}
+                    onClick={() => talkTo(id)} aria-pressed={selected === id}
+                    aria-label={`${s.name}, ${s.className}${off ? ', 혐의 없음' : ''}${liar ? ', 거짓 진술' : ''}`}>
+                    {s.name}<small>{s.className}</small>
+                  </button>
+                );
+              })}
+            </div>
           )}
+        </div>
+        <div className="mg-file-row">
+          <span className="mg-label">증거</span>
+          <div className="mg-chips">
+            {CHAPTERS.map((c, i) => {
+              const Icon = EVIDENCE_ICONS[c.evidence.id];
+              const no = String(i + 1).padStart(2, '0');
+              return i < progress.solved ? (
+                <button key={c.evidence.id} className={`mg-evidence ${newEvidence === c.evidence.id ? 'new' : ''}`}
+                  onClick={() => setViewEvidence(c.evidence.id)}>
+                  <span className="mg-evidence-no">{no}</span><Icon size={14} />{c.evidence.name}
+                </button>
+              ) : (
+                <span key={c.evidence.id} className="mg-evidence locked"><span className="mg-evidence-no">{no}</span>미확보</span>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -450,11 +513,12 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
         const table = progress.results[ev.id];
         return (
           <div className="mg-overlay" onClick={() => setViewEvidence(null)}>
-            <div className="mg-modal" onClick={(e) => e.stopPropagation()}>
-              <h3>{ev.icon} {ev.name}</h3>
-              <p style={{ fontSize: '0.84rem', lineHeight: 1.6, marginTop: 0 }}>{ev.summary}</p>
+            <div className="mg-modal" role="dialog" aria-modal="true" aria-label={ev.name} onClick={(e) => e.stopPropagation()}>
+              <span className="mg-label">증거</span>
+              <h3>{ev.name}</h3>
+              <p>{ev.summary}</p>
               {table && <ResultTable table={table} />}
-              <div style={{ textAlign: 'right', marginTop: '0.8rem' }}><button className="mg-btn" onClick={() => setViewEvidence(null)}>닫기</button></div>
+              <div className="mg-modal-actions"><button className="mg-btn" onClick={() => setViewEvidence(null)}>닫기</button></div>
             </div>
           </div>
         );
@@ -462,36 +526,48 @@ export default function MysteryGame({ runSqlCode, onMarkSolved, onBack }: Props)
 
       {presenting && (
         <div className="mg-overlay" onClick={() => setPresenting(false)}>
-          <div className="mg-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>{selected && SUSPECT_BY_ID.get(selected)?.name}에게 어떤 증거를 보여 줄까요?</h3>
-            <div className="mg-evidence">
-              {evidenceOwned.map((e) => (
-                <button key={e.id} className="mg-card" onClick={() => present(e.id)}>
-                  <span className="mg-card-icon">{e.icon}</span>
-                  <span className="mg-card-name">{e.name}</span>
-                </button>
-              ))}
+          <div className="mg-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <span className="mg-label">증거 제시</span>
+            <h3>{selected && SUSPECT_BY_ID.get(selected)?.name}에게 무엇을 보여 줄까요?</h3>
+            <div className="mg-choices">
+              {evidenceOwned.map((e) => {
+                const Icon = EVIDENCE_ICONS[e.id];
+                return <button key={e.id} className="mg-choice" onClick={() => present(e.id)}><Icon size={14} />{e.name}</button>;
+              })}
             </div>
+            <div className="mg-modal-actions"><button className="mg-btn" onClick={() => setPresenting(false)}>취소</button></div>
           </div>
         </div>
       )}
 
       {gameOver && (
         <div className="mg-overlay">
-          <div className="mg-modal" style={{ textAlign: 'center' }}>
-            <h3>💔 신뢰도가 바닥났어요</h3>
-            <p style={{ fontSize: '0.85rem', lineHeight: 1.6 }}>용의자들이 탐정을 믿지 않아요. 증거를 다시 정리하고 이 장면부터 다시 해 봐요. 모은 단서는 그대로예요.</p>
-            <button className="mg-btn mg-btn-gold" onClick={() => { setGameOver(false); update({ hearts: MAX_HEARTS }); }}>다시 도전</button>
+          <div className="mg-modal" role="alertdialog" aria-modal="true">
+            <span className="mg-label">신뢰도 0</span>
+            <h3>아무도 탐정의 말을 믿지 않아요</h3>
+            <p>증거를 다시 정리하고 이 장면부터 다시 해 봐요. 모은 단서는 그대로 남아 있어요.</p>
+            <div className="mg-modal-actions">
+              <button className="mg-btn mg-btn-primary" onClick={() => { setGameOver(false); update({ hearts: MAX_HEARTS }); }}>다시 도전</button>
+            </div>
           </div>
         </div>
       )}
 
       {climax && (
-        <div className="mg-climax" onClick={endClimax} role="button" aria-label="계속하기">
-          <div className="mg-climax-me"><Doll look={{ ...myLook, expr: 'expr_cool' }} /></div>
-          <div className="mg-climax-them"><Doll look={{ ...SUSPECT_BY_ID.get(CULPRIT)!.look, expr: 'expr_sweat' }} /></div>
-          <div className="mg-climax-text">범인은 바로 너야!</div>
-          <div className="mg-climax-tip">눌러서 계속 ▶</div>
+        <div className="mg-climax" onClick={endClimax} role="button" tabIndex={0} aria-label="계속하기"
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') endClimax(); }}>
+          <div className="mg-climax-me" aria-hidden="true"><ChibiPaperDoll equipped={myLook} /></div>
+          <div className="mg-climax-words">
+            <p className="mg-climax-line">범인은<br />바로 너야.</p>
+            <div className="mg-climax-rule" />
+            <div className="mg-climax-name">
+              <strong>{SUSPECT_BY_ID.get(CULPRIT)!.name}</strong>
+              <span className="mg-climax-stamp">범인</span>
+              <strong>{SUSPECT_BY_ID.get(ACCOMPLICE)!.name}</strong>
+              <span className="mg-climax-stamp">공범</span>
+            </div>
+          </div>
+          <div className="mg-climax-tip">눌러서 계속</div>
         </div>
       )}
     </div>

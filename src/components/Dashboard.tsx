@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Home, Gift, Trophy, TrendingUp, BookOpen, ChevronRight, Edit3, Shuffle, Lightbulb, Megaphone, Users, Activity, ExternalLink, Copy, Check, LogIn, UserPlus, Smartphone, X } from 'lucide-react';
 import type { Problem } from '../data/problems';
 import { useAuth } from '../contexts/AuthContext';
@@ -284,19 +285,60 @@ function seasonalEventOn(now: Date = new Date()): boolean {
   return challengeYear(now) !== null || treeYear(now) !== null;
 }
 
+// More tabs than fit (a phone, or the list growing) scroll sideways instead
+// of pushing the account buttons off: the cut-off edge fades, the active tab
+// is kept in view, and arrow keys move between tabs.
 function DashboardTabBar({ tab, onChange }: { tab: DashboardTab; onChange: (tab: DashboardTab) => void }) {
   const eventOn = seasonalEventOn();
+  const listRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => setEdges({
+      left: el.scrollLeft > 1,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+    });
+    measure();
+    el.addEventListener('scroll', measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', measure);
+      ro.disconnect();
+    };
+  }, []);
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [tab]);
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = DASHBOARD_TABS.findIndex((t) => t.id === tab);
+    const next = DASHBOARD_TABS[(i + step + DASHBOARD_TABS.length) % DASHBOARD_TABS.length].id;
+    onChange(next);
+    listRef.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+  };
   return (
     <div style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', gap: '0.5rem' }}>
-    <div role="tablist" style={{ display: 'flex', gap: '0.25rem', flexShrink: 0 }}>
+    <div
+      ref={listRef}
+      role="tablist"
+      aria-label="대시보드"
+      onKeyDown={onKeyDown}
+      className={`dash-tablist${edges.left ? ' fade-left' : ''}${edges.right ? ' fade-right' : ''}`}
+    >
       {DASHBOARD_TABS.map(({ id, label, icon: Icon }) => {
         const active = id === tab;
         return (
           <button
             key={id}
             role="tab"
+            data-tab={id}
             className="dash-tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(id)}
             style={{
               display: 'flex',

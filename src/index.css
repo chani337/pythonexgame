@@ -2297,6 +2297,21 @@ html.dark-mode .code-music-roll {
 .code-music-result > span { flex: 1 1 200px; }
 
 /* Dashboard 이벤트 tab */
+.dash-tablist {
+  display: flex;
+  gap: 0.25rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.dash-tablist::-webkit-scrollbar { display: none; }
+.dash-tablist .dash-tab { flex-shrink: 0; white-space: nowrap; }
+.dash-tablist.fade-right { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.dash-tablist.fade-left { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.dash-tablist.fade-left.fade-right { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+
 .dash-tab-dot {
   width: 6px;
   height: 6px;
