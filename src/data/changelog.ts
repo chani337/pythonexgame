@@ -25,6 +25,15 @@ export function recentProblemIds(now: Date = new Date()): Set<string> {
 // there's no admin UI for this, it's just a static list like trivia.ts.
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-14',
+    title: '📖 문제에서 바로 학습 가이드로',
+    items: [
+      '문제 화면 위쪽에 「가이드: 챕터 이름」 링크가 생겼어요. 누르면 그 문제에 필요한 개념이 있는 학습 가이드 챕터가 바로 열려요.',
+      '제출했는데 틀리면 "막혔다면 정답을 보기 전에 이 챕터를 다시 읽어 보세요" 안내와 「챕터 열기」 버튼이 나와요.',
+      '557문제 중 553문제가 가이드 챕터와 연결돼 있어요. 가이드의 「관련 문제 풀어보기」와 같은 기준이라, 챕터와 문제를 오가며 공부할 수 있어요.',
+    ],
+  },
+  {
     date: '2026-12-13',
     title: '🕵️ SQL 추리 사건: 사라진 트리의 별',
     items: [
