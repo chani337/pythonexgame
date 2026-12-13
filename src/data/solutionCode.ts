@@ -7,6 +7,11 @@ import { rustSolutionCode } from './rustSolutions';
 
 export const solutionCode: Record<string, string> = {
   ...rustSolutionCode,
+  "mystery_1": "SELECT noted_at, note\nFROM cctv_notes\nWHERE camera = '로비'\n  AND noted_at BETWEEN '2026-12-24 21:00:00' AND '2026-12-24 21:59:59'\nORDER BY noted_at;",
+  "mystery_2": "SELECT p.name, p.class_name, d.logged_at\nFROM door_logs d\nJOIN people p ON p.person_id = d.person_id\nWHERE d.door = '3층 계단문'\n  AND d.direction = 'IN'\n  AND d.logged_at BETWEEN '2026-12-24 21:47:30' AND '2026-12-24 21:52:00'\nORDER BY d.logged_at;",
+  "mystery_3": "SELECT p.name, pu.paid_at, pu.machine\nFROM purchases pu\nJOIN people p ON p.person_id = pu.person_id\nWHERE pu.item = '핫초코'\n  AND pu.paid_at BETWEEN '2026-12-24 21:00:00' AND '2026-12-24 21:48:00'\n  AND pu.person_id IN (\n    SELECT person_id FROM door_logs\n    WHERE door = '3층 계단문'\n      AND direction = 'IN'\n      AND logged_at BETWEEN '2026-12-24 21:47:30' AND '2026-12-24 21:52:00'\n  )\nORDER BY pu.paid_at;",
+  "mystery_4": "SELECT p.name, COUNT(w.wifi_id) AS cnt\nFROM people p\nLEFT JOIN wifi_logs w\n  ON w.person_id = p.person_id\n AND w.ap = '2층 자습실'\n AND w.connected_at BETWEEN '2026-12-24 21:30:00' AND '2026-12-24 21:50:00'\nWHERE p.name IN ('임예준', '최서현', '송은호')\nGROUP BY p.person_id, p.name\nORDER BY cnt DESC;",
+  "mystery_5": "SELECT p.name, COUNT(DISTINCT substr(b.logged_at, 1, 10)) AS days\nFROM door_logs a\nJOIN door_logs b\n  ON a.door = b.door\n AND b.person_id <> a.person_id\n AND ABS(strftime('%s', a.logged_at) - strftime('%s', b.logged_at)) <= 60\nJOIN people p ON p.person_id = b.person_id\nWHERE a.person_id = (SELECT person_id FROM people WHERE name = '송은호')\nGROUP BY p.person_id, p.name\nHAVING COUNT(DISTINCT substr(b.logged_at, 1, 10)) = 5;",
   "xmas_2026_gift1": "gifts = [\"양말\", \"장갑\", \"목도리\"]\n\nfor i, gift in enumerate(gifts, 1):\n    print(f\"{i}. {gift}\")\n",
   "xmas_2026_gift2": "day = 20\n\nif day == 25:\n    print(\"메리 크리스마스!\")\nelse:\n    left = 25 - day\n    print(f\"크리스마스까지 {left}일 남았어요!\")\n",
   "basic_part1_q1": "name = \"김철수\"\nprint(name)\n",

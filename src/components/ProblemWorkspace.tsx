@@ -683,7 +683,9 @@ export default function ProblemWorkspace({
                     const [, type = '', ...rest] = c.split(' ');
                     return rest.join(' ').includes('PRIMARY KEY') ? `${type} · PK` : type;
                   }),
-                  rows: t.rows.map((r) => r.map((v) => (v === null ? 'NULL' : String(v)))),
+                  // Big tables (the mystery's thousands of rows) show a preview.
+                  rows: t.rows.slice(0, t.rows.length > 12 ? 5 : t.rows.length).map((r) => r.map((v) => (v === null ? 'NULL' : String(v)))),
+                  hidden: t.rows.length > 12 ? t.rows.length - 5 : 0,
                 })).map((table) => (
                   <div key={table.name} style={{ border: '1px solid var(--border-subtle)', overflowX: 'auto' }}>
                     <div style={{ padding: '0.4rem 0.75rem', background: '#f4f4f6', fontSize: '0.75rem', fontWeight: '700', color: '#1a1a1a', fontFamily: 'var(--font-mono)' }}>
@@ -714,6 +716,11 @@ export default function ProblemWorkspace({
                         ))}
                       </tbody>
                     </table>
+                    {table.hidden > 0 && (
+                      <div style={{ padding: '0.35rem 0.75rem', fontSize: '0.72rem', color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)' }}>
+                        … 외 {table.hidden.toLocaleString()}행 (전체 {(table.hidden + 5).toLocaleString()}행)
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

@@ -151,7 +151,10 @@ describe('문제 데이터 — type 별 필수 필드', () => {
     expect(recentProblemIds(new Date('2026-11-20T12:00:00')).has('prac_1')).toBe(false);
     // The 11-30 Rust release: new for two weeks.
     expect(recentProblemIds(new Date('2026-12-01T12:00:00')).has('rust_var_1')).toBe(true);
-    expect(recentProblemIds(new Date('2026-12-20T12:00:00')).size).toBe(0);
+    expect(recentProblemIds(new Date('2026-12-20T12:00:00')).has('rust_var_1')).toBe(false);
+    // The 12-13 SQL mystery, and nothing left once it expires.
+    expect(recentProblemIds(new Date('2026-12-20T12:00:00')).has('mystery_1')).toBe(true);
+    expect(recentProblemIds(new Date('2027-01-01T12:00:00')).size).toBe(0);
   });
 
   it('SQL: sqlDataset 이 실제 데이터셋이고, sqlCheck 는 SQL 문제에만 있다', () => {

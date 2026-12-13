@@ -1,6 +1,6 @@
 -- GENERATED FILE -- do not edit by hand.
 -- Regenerate with: npm run sync:problems
--- Source: src/data/problems.ts (552 problems)
+-- Source: src/data/problems.ts (557 problems)
 --
 -- Seeds/refreshes public.problems, the reference table that
 -- user_solved_problems.problem_id is validated against. Safe to re-run: it
@@ -524,6 +524,11 @@ WITH incoming (id, language, difficulty, type) AS (
   ('sqlc_t5', 'sql', 'intermediate', 'coding'),
   ('sqlc_t6', 'sql', 'intermediate', 'coding'),
   ('sqlc_t7', 'sql', 'intermediate', 'coding'),
+  ('mystery_1', 'sql', 'basic', 'coding'),
+  ('mystery_2', 'sql', 'intermediate', 'coding'),
+  ('mystery_3', 'sql', 'intermediate', 'coding'),
+  ('mystery_4', 'sql', 'advanced', 'coding'),
+  ('mystery_5', 'sql', 'expert', 'coding'),
   ('xmas_2026_gift1', 'python', 'basic', 'coding'),
   ('xmas_2026_gift2', 'python', 'basic', 'coding'),
   ('rust_var_1', 'rust', 'basic', 'coding'),

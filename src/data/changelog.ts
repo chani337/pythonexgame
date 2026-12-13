@@ -26,6 +26,16 @@ export function recentProblemIds(now: Date = new Date()): Set<string> {
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: '2026-12-13',
+    title: '🕵️ SQL 추리 사건: 사라진 트리의 별',
+    items: [
+      '12월 24일 밤, 학원 로비 트리의 별이 사라졌어요! 출입 기록·와이파이 접속·자판기 결제·CCTV 메모 1만 4천 줄을 SQL로 뒤져 범인과 공범을 찾아보세요.',
+      '문제 학습 → SQL 탭의 「추리 사건」 5문제예요. 1번부터 순서대로 풀면 이야기가 이어져요.',
+      'WHERE로 시작해서 JOIN, 서브쿼리, LEFT JOIN, 셀프 조인까지 단계마다 새로운 SQL을 써야 다음 단서가 나와요.',
+    ],
+    problemIds: ['mystery_1', 'mystery_2', 'mystery_3', 'mystery_4', 'mystery_5'],
+  },
+  {
+    date: '2026-12-13',
     title: '🛠️ 프로필 XP가 0으로 보이던 문제 수정',
     items: [
       '사이드바에서 내 캐릭터를 눌러 프로필을 열면 누적 XP가 0, 등급이 가장 낮게 보이던 문제를 고쳤어요. 이제 실제 XP와 등급이 그대로 보여요.',

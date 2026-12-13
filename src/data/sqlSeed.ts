@@ -10,6 +10,8 @@
 // so changing them invalidates answer keys. Don't edit without re-running
 // `npm run verify:sql`.
 
+import { mysteryDataset } from './mysteryDataset';
+
 export interface SqlTableSeed {
   name: string;
   /** Column definitions in `name TYPE` form, used verbatim in CREATE TABLE. */
@@ -108,6 +110,8 @@ export const SQL_DATASETS: Record<string, SqlDataset> = {
   [DEFAULT_SQL_DATASET.id]: DEFAULT_SQL_DATASET,
   [COMPANY_SQL_DATASET.id]: COMPANY_SQL_DATASET,
 };
+// The mystery's ~14k rows are generated on first access, not at import.
+Object.defineProperty(SQL_DATASETS, 'mystery', { get: mysteryDataset, enumerable: true });
 
 function quote(value: string | number | null): string {
   if (value === null) return 'NULL';
@@ -122,7 +126,12 @@ function quote(value: string | number | null): string {
  * dance like the old Python harness needed (it reused one connection and had
  * to clear the tables first).
  */
+const seedCache = new WeakMap<SqlDataset, string>();
+
 export function buildSeedSql(dataset: SqlDataset = DEFAULT_SQL_DATASET): string {
+  // The mystery dataset's script is ~700KB; build it once, not on every run.
+  const cached = seedCache.get(dataset);
+  if (cached) return cached;
   const statements: string[] = [];
   for (const table of dataset.tables) {
     statements.push(`CREATE TABLE ${table.name} (${table.columns.join(', ')});`);
@@ -131,5 +140,7 @@ export function buildSeedSql(dataset: SqlDataset = DEFAULT_SQL_DATASET): string 
       statements.push(`INSERT INTO ${table.name} VALUES\n  ${values};`);
     }
   }
-  return statements.join('\n');
+  const sql = statements.join('\n');
+  seedCache.set(dataset, sql);
+  return sql;
 }

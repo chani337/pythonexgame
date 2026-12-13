@@ -170,7 +170,12 @@
     ["sqlc_t6", "create index IF NOT EXISTS idx_emp_name on employees(name)", "IF NOT EXISTS"],
     ["sqlc_t7", "CREATE TABLE order_logs (id INTEGER PRIMARY KEY, product_id INTEGER, qty INTEGER NOT NULL, CONSTRAINT fk_ol_prod FOREIGN KEY (product_id) REFERENCES products (product_id));", "CONSTRAINT"],
     ["sqlc_t7", "CREATE TABLE order_logs (id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(product_id) ON DELETE CASCADE, qty INTEGER NOT NULL);", "ON DELETE"],
-    ["sqlc_t7", "CREATE TABLE order_logs (id INTEGER PRIMARY KEY, product_id INTEGER CONSTRAINT fk_p REFERENCES products(product_id), qty INTEGER NOT NULL);", "열 단위 CONSTRAINT"]
+    ["sqlc_t7", "CREATE TABLE order_logs (id INTEGER PRIMARY KEY, product_id INTEGER CONSTRAINT fk_p REFERENCES products(product_id), qty INTEGER NOT NULL);", "열 단위 CONSTRAINT"],
+    ["mystery_1", "SELECT noted_at, note FROM cctv_notes WHERE camera = '로비' AND noted_at >= '2026-12-24 21:00:00' AND noted_at < '2026-12-24 22:00:00' ORDER BY noted_at;", "BETWEEN 대신 >= / <"],
+    ["mystery_2", "SELECT p.name, p.class_name, d.logged_at FROM door_logs d, people p WHERE d.person_id = p.person_id AND d.door = '3층 계단문' AND d.direction = 'IN' AND d.logged_at BETWEEN '2026-12-24 21:47:30' AND '2026-12-24 21:52:00' ORDER BY d.logged_at;", "Oracle식 콤마 조인"],
+    ["mystery_3", "SELECT DISTINCT p.name, pu.paid_at, pu.machine FROM purchases pu JOIN people p ON p.person_id = pu.person_id JOIN door_logs d ON d.person_id = pu.person_id WHERE pu.item = '핫초코' AND pu.paid_at BETWEEN '2026-12-24 21:00:00' AND '2026-12-24 21:48:00' AND d.door = '3층 계단문' AND d.direction = 'IN' AND d.logged_at BETWEEN '2026-12-24 21:47:30' AND '2026-12-24 21:52:00' ORDER BY pu.paid_at;", "서브쿼리 대신 JOIN"],
+    ["mystery_4", "SELECT p.name, SUM(CASE WHEN w.ap = '2층 자습실' AND w.connected_at BETWEEN '2026-12-24 21:30:00' AND '2026-12-24 21:50:00' THEN 1 ELSE 0 END) AS cnt FROM people p LEFT JOIN wifi_logs w ON w.person_id = p.person_id WHERE p.name IN ('임예준', '최서현', '송은호') GROUP BY p.name ORDER BY cnt DESC;", "LEFT JOIN + CASE 합계"],
+    ["mystery_5", "SELECT p.name, COUNT(DISTINCT date(b.logged_at)) AS days FROM door_logs a JOIN door_logs b ON a.door = b.door AND a.person_id <> b.person_id AND ABS(julianday(a.logged_at) - julianday(b.logged_at)) * 86400 <= 60 JOIN people p ON p.person_id = b.person_id JOIN people c ON c.person_id = a.person_id WHERE c.name = '송은호' GROUP BY p.name HAVING days = 5;", "julianday와 date()"]
   ],
   "wrong": [
     ["sql_q2", "SELECT name, score FROM users WHERE score > 90;", "> 90"],
@@ -201,6 +206,9 @@
     ["sqlc_t5", "CREATE OR REPLACE VIEW seoul_staff AS SELECT e.name, d.dept_name FROM employees e JOIN departments d ON e.dept_id = d.dept_id;", "서울 조건 빠짐"],
     ["sqlc_t7", "CREATE TABLE order_logs (id INTEGER PRIMARY KEY, product_id INTEGER, qty INTEGER NOT NULL);", "FK 빠짐"],
     ["sqlc_b6", "SELECT name, hire_date FROM employees WHERE position = '사원' ORDER BY 1;", "emp_id 순서 지시 무시"],
-    ["sqlc_t2", "CREATE TABLE members (id INTEGER PRIMARY KEY, name TEXT NOT NULL, grade TEXT DEFAULT 'bronze');", "기본값 소문자"]
+    ["sqlc_t2", "CREATE TABLE members (id INTEGER PRIMARY KEY, name TEXT NOT NULL, grade TEXT DEFAULT 'bronze');", "기본값 소문자"],
+    ["mystery_3", "SELECT p.name, pu.paid_at, pu.machine FROM purchases pu JOIN people p ON p.person_id = pu.person_id WHERE pu.item = '핫초코' AND pu.paid_at LIKE '2026-12-24%' AND pu.person_id IN (SELECT person_id FROM door_logs WHERE door = '3층 계단문' AND direction = 'IN' AND logged_at BETWEEN '2026-12-24 21:47:30' AND '2026-12-24 21:52:00') ORDER BY pu.paid_at;", "구매 시간 조건 빠뜨림 (최아린 포함)"],
+    ["mystery_4", "SELECT p.name, COUNT(w.wifi_id) AS cnt FROM people p LEFT JOIN wifi_logs w ON w.person_id = p.person_id WHERE w.ap = '2층 자습실' AND w.connected_at BETWEEN '2026-12-24 21:30:00' AND '2026-12-24 21:50:00' AND p.name IN ('임예준', '최서현', '송은호') GROUP BY p.person_id, p.name ORDER BY cnt DESC;", "조건을 WHERE에 둬서 0인 사람이 사라짐"],
+    ["mystery_5", "SELECT p.name, COUNT(*) AS days FROM door_logs a JOIN door_logs b ON a.door = b.door AND b.person_id <> a.person_id AND ABS(strftime('%s', a.logged_at) - strftime('%s', b.logged_at)) <= 60 JOIN people p ON p.person_id = b.person_id WHERE a.person_id = (SELECT person_id FROM people WHERE name = '송은호') GROUP BY p.person_id, p.name HAVING COUNT(*) >= 5;", "날짜가 아니라 겹친 횟수를 셈"]
   ]
 }

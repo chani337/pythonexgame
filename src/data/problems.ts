@@ -12646,6 +12646,154 @@ export const problems: Problem[] = [
     "sqlCheck": "SELECT lower(fk.\"from\") AS \"from\", lower(fk.\"table\") AS \"table\", lower(COALESCE(fk.\"to\", (SELECT name FROM pragma_table_info(fk.\"table\") WHERE pk = 1))) AS \"to\" FROM pragma_foreign_key_list('order_logs') AS fk;"
   },
   {
+    "id": "mystery_1",
+    "title": "🕵️ 추리 사건 1. 사라진 트리의 별 — 로비 CCTV",
+    "category": "추리 사건",
+    "difficulty": "basic",
+    "type": "coding",
+    "language": "sql",
+    "description": "12월 24일 밤, PyQuests 코딩학원 1층 로비의 크리스마스 트리 꼭대기에서 별이 사라졌어요! 🌟\n\n경비실에는 12월 20일부터 24일까지 5일 동안의 건물 기록이 남아 있어요. 사람 260명의 출입 기록, 휴대폰 와이파이 접속 기록, 자판기 결제 기록, CCTV 메모를 합치면 1만 4천 줄이 넘어요. 눈으로는 다 못 보니까 SQL로 뒤져서 범인을 찾아보세요. 1번부터 순서대로 풀면 이야기가 이어져요.\n\n| 테이블 | 내용 |\n|---|---|\n| people | 학원 사람들 (학생·강사·직원) |\n| door_logs | 출입증을 찍은 기록 (IN 들어감 / OUT 나감) |\n| wifi_logs | 휴대폰이 와이파이(ap)에 자동 접속한 기록 |\n| purchases | 자판기·매점 결제 기록 |\n| cctv_notes | 경비원이 CCTV를 보며 남긴 메모 |\n\n먼저 사건이 언제 일어났는지부터 알아야 해요. cctv_notes 테이블에서 12월 24일 21시대(21:00:00 ~ 21:59:59)에 '로비' 카메라가 남긴 메모를 시간 순서대로 조회하세요.",
+    "constraints": [
+      "열 순서는 noted_at, note입니다.",
+      "시간은 '2026-12-24 21:47:30' 같은 글자로 저장돼 있어요. 형식이 같아서 BETWEEN이나 >=, <=로 그대로 비교할 수 있어요.",
+      "noted_at 순서로 정렬하세요."
+    ],
+    "examples": [
+      {
+        "input": "코드 출력 예시",
+        "output": "noted_at | note\n----------------------------------------\n2026-12-24 21:08:00 | 트리 앞 단체 사진 촬영 (별 있음)\n2026-12-24 21:36:30 | 자판기 앞 학생 3명, 특이사항 없음\n2026-12-24 21:47:12 | 로비 조명이 약 3초간 꺼졌다 켜짐\n2026-12-24 21:47:30 | 트리 꼭대기 별이 보이지 않음\n2026-12-24 21:48:05 | 회색 후드를 쓴 사람이 종이컵을 들고 계단 쪽으로 이동. 3층으로 올라간 것으로 보임\n2026-12-24 21:58:40 | 경비원이 별 분실 확인, 사건 접수"
+      }
+    ],
+    "initialCode": "",
+    "testCases": [
+      {
+        "input": "코드 실행",
+        "expected": "bm90ZWRfYXQgfCBub3RlCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KMjAyNi0xMi0yNCAyMTowODowMCB8IO2KuOumrCDslZ4g64uo7LK0IOyCrOynhCDstKzsmIEgKOuzhCDsnojsnYwpCjIwMjYtMTItMjQgMjE6MzY6MzAgfCDsnpDtjJDquLAg7JWeIO2VmeyDnSAz66qFLCDtirnsnbTsgqztla0g7JeG7J2MCjIwMjYtMTItMjQgMjE6NDc6MTIgfCDroZzruYQg7KGw66qF7J20IOyVvSAz7LSI6rCEIOq6vOyhjOuLpCDsvJzsp5AKMjAyNi0xMi0yNCAyMTo0NzozMCB8IO2KuOumrCDqvK3rjIDquLAg67OE7J20IOuztOydtOyngCDslYrsnYwKMjAyNi0xMi0yNCAyMTo0ODowNSB8IO2ajOyDiSDtm4Trk5zrpbwg7JO0IOyCrOuejOydtCDsooXsnbTsu7XsnYQg65Ok6rOgIOqzhOuLqCDsqr3snLzroZwg7J2064+ZLiAz7Li17Jy866GcIOyYrOudvOqwhCDqsoPsnLzroZwg67O07J6ECjIwMjYtMTItMjQgMjE6NTg6NDAgfCDqsr3ruYTsm5DsnbQg67OEIOu2hOyLpCDtmZXsnbgsIOyCrOqxtCDsoJHsiJg="
+      }
+    ],
+    "testRunnerCode": "stdout_match",
+    "sqlDataset": "mystery"
+  },
+  {
+    "id": "mystery_2",
+    "title": "🕵️ 추리 사건 2. 3층으로 올라간 사람들",
+    "category": "추리 사건",
+    "difficulty": "intermediate",
+    "type": "coding",
+    "language": "sql",
+    "description": "CCTV 메모에 따르면 별은 21:47:30에 사라졌고, 바로 뒤 회색 후드를 쓴 사람이 종이컵을 들고 3층으로 올라갔어요.\n\n3층 계단문은 출입증을 찍어야 열려요. door_logs에서 12월 24일 21:47:30부터 21:52:00 사이에 '3층 계단문'으로 들어간(direction = 'IN') 기록을 찾고, 그게 누구인지 이름과 반을 알아내세요.",
+    "constraints": [
+      "열 순서는 name, class_name, logged_at입니다.",
+      "door_logs에는 이름이 없고 person_id만 있어요. person_id로 people 테이블과 JOIN하세요.",
+      "logged_at 순서로 정렬하세요."
+    ],
+    "examples": [
+      {
+        "input": "코드 출력 예시",
+        "output": "name | class_name | logged_at\n----------------------------------------\n임예준 | 웹 B반 | 2026-12-24 21:48:02\n권주원 | 자바 반 | 2026-12-24 21:48:40\n송은호 | 웹 A반 | 2026-12-24 21:49:15\n최아린 | 자바 반 | 2026-12-24 21:49:58\n최서현 | SQL 반 | 2026-12-24 21:50:31\n이정우 | 알고리즘 반 | 2026-12-24 21:51:05\n류나은 | C언어 반 | 2026-12-24 21:51:44"
+      }
+    ],
+    "initialCode": "",
+    "testCases": [
+      {
+        "input": "코드 실행",
+        "expected": "bmFtZSB8IGNsYXNzX25hbWUgfCBsb2dnZWRfYXQKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQrsnoTsmIjspIAgfCDsm7kgQuuwmCB8IDIwMjYtMTItMjQgMjE6NDg6MDIK6raM7KO87JuQIHwg7J6Q67CUIOuwmCB8IDIwMjYtMTItMjQgMjE6NDg6NDAK7Iah7J2A7Zi4IHwg7Ju5IEHrsJggfCAyMDI2LTEyLTI0IDIxOjQ5OjE1Cuy1nOyVhOumsCB8IOyekOuwlCDrsJggfCAyMDI2LTEyLTI0IDIxOjQ5OjU4Cuy1nOyEnO2YhCB8IFNRTCDrsJggfCAyMDI2LTEyLTI0IDIxOjUwOjMxCuydtOygleyasCB8IOyVjOqzoOumrOymmCDrsJggfCAyMDI2LTEyLTI0IDIxOjUxOjA1CuulmOuCmOydgCB8IEPslrjslrQg67CYIHwgMjAyNi0xMi0yNCAyMTo1MTo0NA=="
+      }
+    ],
+    "testRunnerCode": "stdout_match",
+    "sqlDataset": "mystery"
+  },
+  {
+    "id": "mystery_3",
+    "title": "🕵️ 추리 사건 3. 범인의 핫초코",
+    "category": "추리 사건",
+    "difficulty": "intermediate",
+    "type": "coding",
+    "language": "sql",
+    "description": "CCTV 화면을 확대해 보니 종이컵에 '핫초코'라고 적혀 있었어요! 별이 사라지기 직전에 핫초코를 산 사람이 수상해요.\n\n2번에서 찾은 7명(12월 24일 21:47:30 ~ 21:52:00에 3층 계단문으로 들어간 사람) 중에서, 12월 24일 21:00:00부터 21:48:00 사이에 핫초코를 산 사람을 찾으세요.",
+    "constraints": [
+      "열 순서는 name, paid_at, machine입니다.",
+      "2번의 조건을 서브쿼리로 넣어 보세요. 예: WHERE person_id IN (SELECT person_id FROM door_logs WHERE ...)",
+      "시간 조건을 빼먹지 마세요. 저녁 일찍 산 핫초코는 이미 다 마셨을 거예요.",
+      "paid_at 순서로 정렬하세요."
+    ],
+    "examples": [
+      {
+        "input": "코드 출력 예시",
+        "output": "name | paid_at | machine\n----------------------------------------\n임예준 | 2026-12-24 21:12:47 | 매점\n최서현 | 2026-12-24 21:26:30 | 3층 자판기\n송은호 | 2026-12-24 21:43:09 | 1층 자판기"
+      }
+    ],
+    "initialCode": "",
+    "testCases": [
+      {
+        "input": "코드 실행",
+        "expected": "bmFtZSB8IHBhaWRfYXQgfCBtYWNoaW5lCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0K7J6E7JiI7KSAIHwgMjAyNi0xMi0yNCAyMToxMjo0NyB8IOunpOygkArstZzshJztmIQgfCAyMDI2LTEyLTI0IDIxOjI2OjMwIHwgM+y4tSDsnpDtjJDquLAK7Iah7J2A7Zi4IHwgMjAyNi0xMi0yNCAyMTo0MzowOSB8IDHsuLUg7J6Q7YyQ6riw"
+      }
+    ],
+    "testRunnerCode": "stdout_match",
+    "sqlDataset": "mystery"
+  },
+  {
+    "id": "mystery_4",
+    "title": "🕵️ 추리 사건 4. 거짓말을 한 사람",
+    "category": "추리 사건",
+    "difficulty": "advanced",
+    "type": "coding",
+    "language": "sql",
+    "description": "용의자 세 사람(임예준, 최서현, 송은호)을 불러 이야기를 들었어요. 셋 다 똑같이 말했어요.\n\n“저는 21시 30분부터 3층에 올라가기 직전까지 2층 자습실에서 공부하고 있었어요.”\n\n휴대폰은 근처 와이파이에 자동으로 접속하고, 그 기록이 wifi_logs에 남아요. 세 사람 각각에 대해 12월 24일 21:30:00부터 21:50:00 사이에 '2층 자습실' 와이파이에 접속한 횟수를 세어 보세요.",
+    "constraints": [
+      "열 순서는 name, cnt입니다. cnt는 접속 횟수예요.",
+      "접속 기록이 한 번도 없는 사람도 cnt가 0으로 나와야 해요. LEFT JOIN을 쓰고, 와이파이 조건을 WHERE에 둘지 ON에 둘지 생각해 보세요.",
+      "세 사람은 이름으로 골라도 돼요. 예: WHERE p.name IN ('임예준', '최서현', '송은호')",
+      "cnt가 큰 순서로 정렬하세요."
+    ],
+    "examples": [
+      {
+        "input": "코드 출력 예시",
+        "output": "name | cnt\n----------------------------------------\n임예준 | 3\n최서현 | 2\n송은호 | 0"
+      }
+    ],
+    "initialCode": "",
+    "testCases": [
+      {
+        "input": "코드 실행",
+        "expected": "bmFtZSB8IGNudAotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCuyehOyYiOykgCB8IDMK7LWc7ISc7ZiEIHwgMgrshqHsnYDtmLggfCAw"
+      }
+    ],
+    "testRunnerCode": "stdout_match",
+    "sqlDataset": "mystery"
+  },
+  {
+    "id": "mystery_5",
+    "title": "🕵️ 추리 사건 5. 공범은 누구?",
+    "category": "추리 사건",
+    "difficulty": "expert",
+    "type": "coding",
+    "language": "sql",
+    "description": "송은호는 그 시간에 자습실이 아니라 1층 로비에 있었어요. 그런데 아직 풀리지 않은 게 하나 있어요. 별이 사라지기 18초 전, 로비 조명이 3초 동안 꺼졌어요. 혼자 한 일이 아닌 것 같아요.\n\n경비원이 말했어요. \"송은호가 문을 지나가면 꼭 1분 안에 같은 문을 따라 지나가는 단짝이 있어요. 매일요.\"\n\ndoor_logs에서 송은호와 같은 문을 60초 안에 지나간 사람을 찾고, 그런 날이 5일(12/20 ~ 12/24) 모두인 사람을 찾으세요.",
+    "constraints": [
+      "열 순서는 name, days입니다. days는 송은호와 1분 안에 같은 문을 지나간 서로 다른 날짜의 수예요.",
+      "같은 테이블을 두 번 쓰는 셀프 조인이 필요해요: door_logs a JOIN door_logs b. a는 송은호의 기록, b는 다른 사람의 기록이에요.",
+      "두 시간의 차이(초)는 ABS(strftime('%s', a.logged_at) - strftime('%s', b.logged_at))로 구해요. 60 이하면 1분 안이에요.",
+      "날짜만 뽑을 때는 substr(logged_at, 1, 10)을 쓰세요. 5일 모두인 사람만 HAVING으로 남기세요."
+    ],
+    "examples": [
+      {
+        "input": "코드 출력 예시",
+        "output": "name | days\n----------------------------------------\n임도윤 | 5"
+      }
+    ],
+    "initialCode": "",
+    "testCases": [
+      {
+        "input": "코드 실행",
+        "expected": "bmFtZSB8IGRheXMKLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQrsnoTrj4TsnKQgfCA1"
+      }
+    ],
+    "testRunnerCode": "stdout_match",
+    "sqlDataset": "mystery"
+  },
+  {
     "id": "xmas_2026_gift1",
     "title": "🎁 크리스마스 선물 1. 산타의 선물 목록",
     "category": "크리스마스",
