@@ -25,6 +25,15 @@ export function recentProblemIds(now: Date = new Date()): Set<string> {
 // there's no admin UI for this, it's just a static list like trivia.ts.
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-20',
+    title: '💾 문제 풀던 코드가 사라지지 않아요',
+    items: [
+      '문제 에디터에 쓰던 코드가 이 브라우저에 자동으로 저장돼요. 새로고침하거나, 다음 문제로 넘어갔다 돌아오거나, 업데이트로 페이지가 다시 열려도 쓰던 코드가 그대로 남아 있어요.',
+      '저장된 코드를 불러오면 에디터 위에 「이전에 작성한 코드를 불러왔어요」라고 표시돼요. 처음부터 다시 쓰고 싶으면 「초기화」를 누르세요. 쓴 코드가 있으면 지워도 되는지 한 번 물어봐요.',
+      'SQL·Java·C·Rust 문제를 열 때 쓰지도 않는 파이썬 실행기(약 13MB)를 내려받던 걸 고쳤어요. 이제 이 문제들은 더 빨리 열리고 데이터도 덜 써요.',
+    ],
+  },
+  {
     date: '2026-12-14',
     title: '📖 문제에서 바로 학습 가이드로',
     items: [
