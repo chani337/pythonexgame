@@ -98,6 +98,11 @@ jobs:
       - name: Pyodide self-hosted copy
         run: npm run verify:pyodide-core
 
+      # 「한 줄씩 보기」: every reference solution gives the same answer while
+      # traced. Same self-hosted copy, so it also exits 0 without it.
+      - name: Python step-by-step tracer
+        run: npm run verify:tracer
+
       # NumPy / Pandas / Matplotlib problems in a real Pyodide: every reference
       # solution passes, every starter fails, and common mistakes are caught.
       # The ~60MB of wheels are cached between runs.

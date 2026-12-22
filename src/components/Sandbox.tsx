@@ -2,10 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import { Play, FileCode, RefreshCw } from 'lucide-react';
 import type { RunResponse } from '../hooks/usePyodide';
 import CodeEditor from './CodeEditor';
+import CodeTracerButton from './CodeTracer';
+import type { TraceRunner } from './CodeTracer';
 import { explainError } from '../utils/explainError';
 
 interface SandboxProps {
   runPythonCode: (code: string) => Promise<RunResponse>;
+  tracePythonCode: TraceRunner;
   isPyodideLoading: boolean;
   onIncrementSandboxRuns: () => void;
   code: string;
@@ -259,6 +262,7 @@ print("50번째 피보나치 수:", fibonacci_memo(50))
 
 export default function Sandbox({
   runPythonCode,
+  tracePythonCode,
   isPyodideLoading,
   onIncrementSandboxRuns,
   code,
@@ -447,9 +451,18 @@ export default function Sandbox({
                 borderTop: '1px solid #1e1b2e',
                 display: 'flex',
                 justifyContent: 'flex-end',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
                 background: '#0a080f',
               }}
             >
+              <CodeTracerButton
+                code={code}
+                traceCode={tracePythonCode}
+                className="btn-secondary"
+                style={{ padding: '0.6rem 1.2rem', fontSize: '0.78rem', background: '#0a080f', color: '#cbd5e1', borderColor: '#2e2d3d' }}
+                disabled={isRunning || isPyodideLoading}
+              />
               <button
                 onClick={handleRun}
                 className="btn-primary"
