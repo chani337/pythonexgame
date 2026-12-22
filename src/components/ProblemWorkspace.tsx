@@ -26,6 +26,10 @@ import CodeEditor from './CodeEditor';
 import type { EditorLanguage } from './CodeEditor';
 import WebPreview from './WebPreview';
 import OutputComparison from './OutputComparison';
+import CodeTracerButton from './CodeTracer';
+import type { TraceRunner } from './CodeTracer';
+import { pickTraceTarget } from '../utils/codeTrace';
+import { usesUntraceableLibrary } from '../lib/pythonTracer';
 import type { WebPreviewHandle } from './WebPreview';
 
 interface ProblemWorkspaceProps {
@@ -34,6 +38,7 @@ interface ProblemWorkspaceProps {
   onNextProblem?: () => void;
   onPrevProblem?: () => void;
   runPythonCode: (code: string, testCases?: { input: string; expected: string }[], testRunnerCode?: string, perf?: PerfSpec) => Promise<RunResponse>;
+  tracePythonCode: TraceRunner;
   runJsCode?: (code: string, testCases?: { input: string; expected: string }[], testRunnerCode?: string) => Promise<RunResponse>;
   runSqlCode?: (code: string, testCases?: { input: string; expected: string }[], testRunnerCode?: string, datasetId?: string, checkSql?: string, ignoreRowOrder?: boolean) => Promise<RunResponse>;
   isPyodideLoading: boolean;
@@ -54,6 +59,7 @@ export default function ProblemWorkspace({
   onNextProblem,
   onPrevProblem,
   runPythonCode,
+  tracePythonCode,
   runJsCode,
   runSqlCode,
   isPyodideLoading,
@@ -450,6 +456,21 @@ export default function ProblemWorkspace({
   const correctnessResults = testResults.filter((r) => !r.perf);
   const perfResults = testResults.filter((r) => r.perf);
   const showsComparison = !hasLabelledChecks && problem.type === 'coding' && (correctnessResults.some((r) => !r.passed) || perfResults.length > 0);
+
+  // 「한 줄씩 보기」: only for code that runs in Pyodide without the scientific
+  // libraries (problem data says so for figure checks, the code otherwise).
+  const canTrace =
+    problem.type === 'coding' &&
+    (problemLanguage === 'python' || problemLanguage === 'algorithm') &&
+    problem.testRunnerCode !== 'figure_check' &&
+    !usesUntraceableLibrary(code);
+  const traceTarget = canTrace
+    ? pickTraceTarget(
+        problem.testRunnerCode,
+        problem.testCases?.map((tc) => ({ ...tc, expected: decodeAnswer(tc.expected) })),
+        testResults,
+      )
+    : {};
 
   const handleEditorShortcut = () => {
     if (workspaceSuccess && onNextProblem) {
@@ -870,6 +891,15 @@ export default function ProblemWorkspace({
                   <FileCode size={14} style={{ color: '#8b5cf6' }} />
                   <span style={{ fontWeight: '600', color: '#ffffff' }}>{editorFileLabel}</span>
                 </div>
+                {canTrace && (
+                  <CodeTracerButton
+                    code={code}
+                    {...traceTarget}
+                    traceCode={tracePythonCode}
+                    style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: '#ffffff', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem', whiteSpace: 'nowrap' }}
+                    disabled={isRunning || isRuntimeLoading}
+                  />
+                )}
                 <button
                   onClick={() => setCode(problem.initialCode || '')}
                   style={{
@@ -881,7 +911,8 @@ export default function ProblemWorkspace({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.25rem',
-                    marginLeft: 'auto',
+                    marginLeft: canTrace ? '0.9rem' : 'auto',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   <RefreshCw size={11} />
@@ -1287,6 +1318,21 @@ export default function ProblemWorkspace({
                 (web, plots) already say which condition failed. */}
             {!hasLabelledChecks && problem.type === 'coding' && correctnessResults.length > 0 && (
               <OutputComparison results={correctnessResults} />
+            )}
+
+            {canTrace && failedHere && !workspaceSuccess && !isRunning && (consoleError || correctnessResults.some((r) => !r.passed)) && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', padding: '0.6rem 0.8rem', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.78rem', lineHeight: 1.55, color: '#1a1a1a' }}>
+                <span style={{ flex: 1, minWidth: '12rem' }}>
+                  어디서부터 달라졌는지 모르겠다면 {traceTarget.call ? '틀린 테스트를 ' : '코드를 '}한 줄씩 넘기면서 변수 값을 확인해 보세요.
+                </span>
+                <CodeTracerButton
+                  code={code}
+                  {...traceTarget}
+                  traceCode={tracePythonCode}
+                  className="btn-secondary"
+                  style={{ padding: '0.4rem 0.8rem', fontSize: '0.76rem', letterSpacing: 0 }}
+                />
+              </div>
             )}
 
             {failedHere && guideChapter && !solvedNow && !workspaceSuccess && (

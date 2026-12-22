@@ -5,6 +5,8 @@ import {
   KOREAN_FONT_URL, KOREAN_FONT_PATH, needsMatplotlib, writeDatasets, PERF_HARNESS,
   RUN_GUARD_SECONDS, TIMEOUT_MARKER, TIMEOUT_MESSAGE,
 } from '../lib/pythonRuntime';
+import { PY_TRACER, TRACE_MAX_SECONDS, TRACE_MAX_STEPS, usesUntraceableLibrary } from '../lib/pythonTracer';
+import type { CodeTrace } from '../lib/pythonTracer';
 
 declare global {
   interface Window {
@@ -135,8 +137,22 @@ export const __bootPyodideForTests = bootPyodide;
 const loadedPackages = new Set<string>();
 // Per Pyodide instance (there is only ever one per page).
 let runtimeReady = false;
+let tracerReady = false;
 const MAX_OUTPUT_LINES = 2000;
 let koreanFontState: 'none' | 'loaded' | 'failed' = 'none';
+
+// Mobile keyboards insert smart quotes, apostrophes and non-breaking spaces.
+const normalizeCode = (code: string) =>
+  code
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019\u00B4\u02B9]/g, "'")
+    .replace(/\u00A0/g, ' ');
+
+async function ensureRuntime(py: any) {
+  if (runtimeReady) return;
+  await py.runPythonAsync(PY_RUNTIME_SETUP);
+  runtimeReady = true;
+}
 
 export interface TestResult {
   input: string;
@@ -324,11 +340,7 @@ export function usePyodide(enabled: boolean = true) {
     pyodide.setStderr({ batched: collect });
 
     try {
-      // Normalize mobile smart quotes, apostrophes, and non-breaking spaces
-      let normalizedCode = code
-        .replace(/[\u201C\u201D]/g, '"')
-        .replace(/[\u2018\u2019\u00B4\u02B9]/g, "'")
-        .replace(/\u00A0/g, ' ');
+      const normalizedCode = normalizeCode(code);
 
       // SQL no longer passes through here. It used to be detected by
       // `trim().toUpperCase().startsWith(...)` and wrapped into a Python
@@ -352,10 +364,7 @@ export function usePyodide(enabled: boolean = true) {
         await ensurePackage(pyodide, 'pandas', 'pandas');
       }
 
-      if (!runtimeReady) {
-        await pyodide.runPythonAsync(PY_RUNTIME_SETUP);
-        runtimeReady = true;
-      }
+      await ensureRuntime(pyodide);
       // Rewritten every run, so a deleted or overwritten CSV comes back.
       writeDatasets(pyodide);
       if (needsMatplotlib(normalizedCode)) {
@@ -495,5 +504,32 @@ import sys
     }
   };
 
-  return { loading, error, status, runCode, pyodide };
+  // 「한 줄씩 보기」. Never rejects: whatever goes wrong is shown in the viewer.
+  const traceCode = async (code: string, call?: string): Promise<CodeTrace> => {
+    const trace: CodeTrace = { code: normalizeCode(code), call, steps: [], output: '' };
+    if (!pyodide) return { ...trace, error: '파이썬 엔진이 아직 준비되지 않았습니다.' };
+    if (usesUntraceableLibrary(trace.code)) {
+      return { ...trace, error: 'NumPy · Pandas · Matplotlib을 쓰는 코드는 한 줄씩 볼 수 없어요. 「코드 실행」으로 결과를 확인해 주세요.' };
+    }
+    try {
+      await ensureRuntime(pyodide);
+      if (!tracerReady) {
+        await pyodide.runPythonAsync(PY_TRACER);
+        tracerReady = true;
+      }
+      writeDatasets(pyodide);
+      // Recording blocks the page's thread; let the button repaint first.
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      const run = pyodide.globals.get('_pq_trace');
+      try {
+        return { ...trace, ...JSON.parse(run(trace.code, call, TRACE_MAX_STEPS, TRACE_MAX_SECONDS)) };
+      } finally {
+        run.destroy();
+      }
+    } catch (err: any) {
+      return { ...trace, error: String(err?.message || err) };
+    }
+  };
+
+  return { loading, error, status, runCode, traceCode, pyodide };
 }

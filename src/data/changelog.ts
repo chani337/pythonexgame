@@ -25,6 +25,17 @@ export function recentProblemIds(now: Date = new Date()): Set<string> {
 // there's no admin UI for this, it's just a static list like trivia.ts.
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-22',
+    title: '👣 코드 한 줄씩 보기',
+    items: [
+      '파이썬·알고리즘 코딩 문제와 샌드박스에 「한 줄씩 보기」 버튼이 생겼어요. 내 코드가 실행되는 순서를 앞뒤로 넘겨 보면서, 변수 값이 언제 어떻게 바뀌는지 볼 수 있어요.',
+      '함수를 부르면 호출이 쌓이는 모습, 반환값, 그때까지의 출력도 함께 보여요. 재귀가 헷갈릴 때 특히 도움이 돼요.',
+      '함수를 작성하는 문제를 틀리면 틀린 테스트의 입력으로 바로 시작해요.',
+      '자동 재생도 되고, 키보드 ← → 로도 넘길 수 있어요. 코드는 지금처럼 내 브라우저 안에서만 실행돼요.',
+      '한 번에 최대 1,000단계까지 기록하고, NumPy·Pandas·Matplotlib을 쓰는 코드는 지원하지 않아요.',
+    ],
+  },
+  {
     date: '2026-12-14',
     title: '📖 문제에서 바로 학습 가이드로',
     items: [

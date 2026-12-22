@@ -46,6 +46,7 @@ npm run test       # vitest
 | `npm run verify:shared-pc` | 세션 저장소 어댑터 + 로그아웃 정리 완전성 |
 | `npm run verify:guest-merge` | 게스트 진도 병합이 모든 키를 다루는지 |
 | `npm run verify:pyodide` | Pyodide 로더 분기·SRI·폴백 |
+| `npm run verify:tracer` | 「한 줄씩 보기」 — 정답 코드가 추적해도 같은 답을 내는지, 단계·시간 상한 (`fetch:pyodide` 필요) |
 | `npm run verify:csp` | `vercel.json` 의 CSP 가 실제 사용 출처를 덮는지 |
 | `npm run verify:routing` | SPA 라우팅 설정과 경로 |
 | `npm run check:problems` | `problems.ts` 와 `migrations/problems_seed.sql` 동기화 |

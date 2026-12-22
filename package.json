@@ -19,6 +19,7 @@
     "verify:pyodide": "node scripts/verify-pyodide-loader.mjs",
     "verify:pyodide-core": "node scripts/verify-pyodide-core.mjs",
     "verify:sql": "node scripts/verify-sql-runner.mjs",
+    "verify:tracer": "node scripts/verify-python-tracer.mjs",
     "verify:guest-merge": "node scripts/verify-guest-merge.mjs",
     "verify:shared-pc": "node scripts/verify-shared-pc.mjs",
     "test": "vitest run",

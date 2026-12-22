@@ -254,7 +254,7 @@ print("변환 리스트:", result)
       (!!selectedProblem && !['js', 'html', 'css'].includes(problemLanguage!));
     if (needsPyodide) setPyodideNeeded(true);
   }, [currentView, selectedProblem, user]);
-  const { loading: isPyodideLoading, status: pyodideStatus, runCode } = usePyodide(pyodideNeeded);
+  const { loading: isPyodideLoading, status: pyodideStatus, runCode, traceCode } = usePyodide(pyodideNeeded);
   const { runCode: runJsCode } = useJsRunner();
   const { runCode: runSqlCode } = useSqlRunner();
 
@@ -530,6 +530,7 @@ print("변환 리스트:", result)
             onNextProblem={handleNextProblem}
             onPrevProblem={handlePrevProblem}
             runPythonCode={runCode}
+            tracePythonCode={traceCode}
             runJsCode={runJsCode}
             runSqlCode={runSqlCode}
             isPyodideLoading={isPyodideLoading}
@@ -579,6 +580,7 @@ print("변환 리스트:", result)
           user ? (
             <Sandbox
               runPythonCode={runCode}
+              tracePythonCode={traceCode}
               isPyodideLoading={isPyodideLoading}
               onIncrementSandboxRuns={handleIncrementSandboxRuns}
               code={sandboxCode}
