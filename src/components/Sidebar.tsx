@@ -133,15 +133,17 @@ export default function Sidebar({
     >
       {/* === DESKTOP SIDEBAR === */}
       <div className="sidebar-desktop" style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
-        {/* Brand Title & Toggle */}
-        <div>
+        {/* Brand Title & Toggle -- 메뉴가 많아 창 높이를 넘으면 이 영역만 스크롤되고,
+            아래 계정 카드(로그아웃)는 항상 화면에 남도록 minHeight: 0으로 줄어들게 함. */}
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: isCollapsed ? 'center' : 'space-between',
-              marginBottom: '3rem',
+              marginBottom: '2rem',
               paddingLeft: isCollapsed ? '0' : '0.25rem',
+              flexShrink: 0,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -239,7 +241,7 @@ export default function Sidebar({
           </div>
 
           {/* Navigation Menu */}
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', minHeight: 0, overflowY: 'auto' }}>
             {menuItems.map((item) => {
               const IconComponent = item.icon;
               const isActive = currentView === item.id;
@@ -299,7 +301,7 @@ export default function Sidebar({
         </div>
 
         {/* User Account & Progress Indicators */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', flexShrink: 0, paddingTop: '1rem' }}>
           {/* User Account Card */}
           <div
             style={{
