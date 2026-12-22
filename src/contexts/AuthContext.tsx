@@ -121,6 +121,7 @@ const SCOPED_KEY_PREFIXES = [
   'pyquests_avatar_wardrobe_',
   'pyquests_pet_name_',
   'pyquests_pet_element_',
+  'pyquests_code_drafts_',
 ];
 
 // Sign-up consent waiting out a Google redirect (sessionStorage; see recordPendingConsent).
@@ -128,7 +129,9 @@ const CONSENT_KEY = 'pyquests_terms_consent';
 
 // Scoped keys with no server copy: kept on logout unless the computer is shared.
 // (purgeOtherAccountsLocalStorage still removes them when someone else logs in.)
-const DEVICE_ONLY_PREFIXES = ['pyquests_pet_name_', 'pyquests_pet_element_'];
+// Editor drafts too: deleting someone's half-written code because they logged
+// out would destroy their work.
+const DEVICE_ONLY_PREFIXES = ['pyquests_pet_name_', 'pyquests_pet_element_', 'pyquests_code_drafts_'];
 
 // On a shared/public computer, whoever logged in before us (or forgot to
 // log out) otherwise leaves their solved-problem history sitting in this

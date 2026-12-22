@@ -75,6 +75,17 @@ export function isProblemOpen(problem: Pick<Problem, 'opensOn'>, now: Date = new
   return today >= problem.opensOn;
 }
 
+/**
+ * Whether opening this problem needs the Pyodide runtime (~13MB of wasm and a
+ * multi-second init). Only Python and algorithm coding problems run Python:
+ * SQL uses sql.js, JS a worker, HTML/CSS the preview, Rust the Playground,
+ * and quiz/fill problems run nothing.
+ */
+export function needsPythonRuntime(problem: Pick<Problem, 'language' | 'type'>): boolean {
+  const language = problem.language || 'python';
+  return problem.type === 'coding' && (language === 'python' || language === 'algorithm');
+}
+
 export interface ProblemFilters {
   language?: string;
   difficulty?: string;

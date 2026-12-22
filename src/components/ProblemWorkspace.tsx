@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, Fragment } from 'react';
 import { ChevronLeft, ChevronRight, Play, Send, RefreshCw, FileCode, Eye, CheckSquare, HelpCircle, AlertCircle, CheckCircle, XCircle, Star, BookOpen } from 'lucide-react';
-import { problems as allProblems } from '../data/problems';
+import { problems as allProblems, needsPythonRuntime } from '../data/problems';
 import type { Problem } from '../data/problems';
 import { chapterForProblem } from '../utils/chapterLinks';
 import { solutionExplanations } from '../data/solutionExplanations';
@@ -22,6 +22,7 @@ import type { AltSolution } from '../data/altSolutions';
 import { celebrate } from '../utils/celebrate';
 import { problemXp } from '../utils/levels';
 import { useAuth } from '../contexts/AuthContext';
+import { loadDraft, saveDraft, clearDraft } from '../utils/codeDrafts';
 import CodeEditor from './CodeEditor';
 import type { EditorLanguage } from './CodeEditor';
 import WebPreview from './WebPreview';
@@ -113,11 +114,58 @@ export default function ProblemWorkspace({
   // Only the Python runner has a multi-second wasm init to wait on. sql.js
   // loads in well under a second and does it on first run, so blocking the
   // button on it would be worse than letting the run show its own progress.
-  const isRuntimeLoading =
-    problemLanguage === 'js' || problemLanguage === 'sql' || problemLanguage === 'rust' || isWeb ? false : isPyodideLoading;
+  // Same test App.tsx uses to decide whether to load Pyodide at all.
+  const isRuntimeLoading = needsPythonRuntime(problem) ? isPyodideLoading : false;
   const previewRef = useRef<WebPreviewHandle>(null);
 
-  const [code, setCode] = useState<string>(problem.initialCode || '');
+  // Drafts are per account. While the session is still being restored, the
+  // last signed-in id stands in, so a refresh doesn't open the guest's copy.
+  const { user, loading: isAuthLoading, logQuizMiss, logAnswerView } = useAuth();
+  const draftScope = user?.id ?? ((isAuthLoading && localStorage.getItem('pyquests_last_user_id')) || 'guest');
+  const [code, setCode] = useState<string>(() => loadDraft(draftScope, problem.id) ?? problem.initialCode ?? '');
+  // Read by the problem-change effect below without re-running it: signing
+  // in mid-problem must not reset the editor.
+  const draftScopeRef = useRef(draftScope);
+  draftScopeRef.current = draftScope;
+  // True when the editor opened on a saved draft rather than the starter code.
+  const [draftRestored, setDraftRestored] = useState(false);
+  // Saves are debounced; this holds the one waiting so it can be flushed when
+  // the page goes away (refresh, update reload) or the problem changes.
+  const pendingDraftRef = useRef<{ scope: string; problemId: string; code: string; initialCode: string } | null>(null);
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushDraft = () => {
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = null;
+    const pending = pendingDraftRef.current;
+    pendingDraftRef.current = null;
+    if (pending) saveDraft(pending.scope, pending.problemId, pending.code, pending.initialCode);
+  };
+  // Every edit goes through here rather than a [code] effect: the save is
+  // tied to the problem the edit was made in, so switching problems can never
+  // file one problem's code under the next one's id.
+  const updateCode = (next: string) => {
+    setCode(next);
+    pendingDraftRef.current = { scope: draftScope, problemId: problem.id, code: next, initialCode: problem.initialCode || '' };
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = setTimeout(flushDraft, 400);
+  };
+  const resetCode = () => {
+    const initial = problem.initialCode || '';
+    if (code !== initial && code.trim() && !window.confirm('작성한 코드를 지우고 처음 코드로 되돌릴까요?')) return;
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = null;
+    pendingDraftRef.current = null;
+    clearDraft(draftScope, problem.id);
+    setCode(initial);
+    setDraftRestored(false);
+  };
+  useEffect(() => {
+    window.addEventListener('pagehide', flushDraft);
+    return () => {
+      window.removeEventListener('pagehide', flushDraft);
+      flushDraft();
+    };
+  }, []);
   const [selectedQuizIndex, setSelectedQuizIndex] = useState<number | null>(null);
   const [fillText, setFillText] = useState<string>('');
   
@@ -146,7 +194,6 @@ export default function ProblemWorkspace({
   // Passed, but after looking at the answer: tell them plainly it didn't count.
   // (Already solved before means it counted back then, so nothing to warn about.)
   const notCounted = viewedAnswer && !isSolved;
-  const { logQuizMiss, logAnswerView } = useAuth();
   // Passed in this session. workspaceSuccess clears with the toast, this doesn't.
   const [passedHere, setPassedHere] = useState(false);
   const solvedNow = isSolved || passedHere;
@@ -251,7 +298,10 @@ export default function ProblemWorkspace({
 
   // Reset workspace state when problem changes
   useEffect(() => {
-    setCode(problem.initialCode || '');
+    flushDraft();
+    const draft = problem.type === 'coding' ? loadDraft(draftScopeRef.current, problem.id) : null;
+    setCode(draft ?? problem.initialCode ?? '');
+    setDraftRestored(draft !== null);
     setSelectedQuizIndex(null);
     setFillText('');
     setConsoleOutput('');
@@ -870,8 +920,14 @@ export default function ProblemWorkspace({
                   <FileCode size={14} style={{ color: '#8b5cf6' }} />
                   <span style={{ fontWeight: '600', color: '#ffffff' }}>{editorFileLabel}</span>
                 </div>
+                {draftRestored && (
+                  <span style={{ marginLeft: 'auto', fontSize: '0.7rem', color: '#94a3b8' }}>
+                    이전에 작성한 코드를 불러왔어요
+                  </span>
+                )}
                 <button
-                  onClick={() => setCode(problem.initialCode || '')}
+                  onClick={resetCode}
+                  title="작성한 코드를 지우고 처음 코드로 되돌려요"
                   style={{
                     background: 'transparent',
                     border: 'none',
@@ -881,7 +937,7 @@ export default function ProblemWorkspace({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.25rem',
-                    marginLeft: 'auto',
+                    marginLeft: draftRestored ? '0.75rem' : 'auto',
                   }}
                 >
                   <RefreshCw size={11} />
@@ -893,7 +949,7 @@ export default function ProblemWorkspace({
               <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative', background: 'transparent' }}>
                 <CodeEditor
                   value={code}
-                  onChange={setCode}
+                  onChange={updateCode}
                   language={isWeb ? 'html' : (problemLanguage as EditorLanguage)}
                   placeholder={editorPlaceholder}
                   disabled={isRuntimeLoading}
@@ -1427,7 +1483,7 @@ export default function ProblemWorkspace({
                             title="에디터에 이 풀이를 넣어 직접 실행해 봐요 (지금 코드는 바뀌어요)"
                             onClick={() => {
                               if (code.trim() && code !== problem.initialCode && !window.confirm('에디터의 지금 코드를 이 풀이로 바꿀까요?')) return;
-                              setCode(a.code);
+                              updateCode(a.code);
                               setMobileTab('editor');
                             }}
                           >

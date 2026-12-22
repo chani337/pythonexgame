@@ -31,7 +31,7 @@ import { ContestProvider } from './contexts/ContestContext';
 import { supabase } from './lib/supabase';
 import { kstDate, recordSolveDay } from './utils/winterEvent';
 import { totalXp } from './utils/levels';
-import { problems, filterProblems, isProblemOpen } from './data/problems';
+import { problems, filterProblems, isProblemOpen, needsPythonRuntime } from './data/problems';
 import type { Problem } from './data/problems';
 import { parsePath, routeForState, nextHistoryAction } from './lib/routes';
 import type { ViewName } from './lib/routes';
@@ -241,17 +241,16 @@ print("변환 리스트:", result)
   }, [sandboxCode]);
 
   // Pyodide in-browser runtime: deferred until a view that actually needs
-  // Python (sandbox/docs/a coding problem that isn't JS/HTML/CSS) mounts, since the WASM
+  // Python (sandbox/docs/a Python or algorithm coding problem) mounts, since the WASM
   // download + numpy/pandas preload blocks the main thread for several
   // seconds and shouldn't happen just for browsing the dashboard. Once
   // triggered it latches on so navigating away and back doesn't reload it.
   const [pyodideNeeded, setPyodideNeeded] = useState(false);
   useEffect(() => {
-    const problemLanguage = selectedProblem?.language || (selectedProblem ? 'python' : undefined);
     const needsPyodide =
       ((currentView === 'sandbox' || currentView === 'docs') && !!user) ||
       currentView === 'music' ||
-      (!!selectedProblem && !['js', 'html', 'css'].includes(problemLanguage!));
+      (!!selectedProblem && needsPythonRuntime(selectedProblem));
     if (needsPyodide) setPyodideNeeded(true);
   }, [currentView, selectedProblem, user]);
   const { loading: isPyodideLoading, status: pyodideStatus, runCode } = usePyodide(pyodideNeeded);
